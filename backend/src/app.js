@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import errorHandler from './middleware/errorHandler.js';
+import authRoutes from "./routes/auth.routes.js";
 
 const app = express();
 
@@ -18,6 +19,8 @@ app.get("/", (req, res) => {
         message: "SpeakForge API is running."
     });
 });
+
+app.use("/api/auth", authRoutes);
 
 app.use(errorHandler);
 
