@@ -138,7 +138,7 @@ Produces
 ---
 
 # Overall Execution
-
+```
 User
 
 ↓
@@ -147,11 +147,21 @@ Frontend
 
 ↓
 
-Backend
+Backend API
 
 ↓
 
-Whisper
+AI Manager
+
+↓
+
+AI Provider
+
+(Gemini / Groq / OpenRouter)
+
+↓
+
+Speech-to-Text
 
 ↓
 
@@ -159,11 +169,11 @@ Transcript
 
 ↓
 
-GPT
+AI Evaluation
 
 ↓
 
-Evaluation
+Backend API
 
 ↓
 
@@ -176,3 +186,46 @@ Frontend
 ↓
 
 User
+```
+
+# AI Provider Internal Flow
+
+```
+AI Manager
+
+↓
+
+Select Provider
+
+↓
+
+Primary Available?
+
+↓
+
+Gemini
+
+↓
+
+If Unavailable
+
+↓
+
+Groq
+
+↓
+
+If Unavailable
+
+↓
+
+OpenRouter
+
+↓
+
+Standardized AI Response
+
+↓
+
+Return to Backend
+```

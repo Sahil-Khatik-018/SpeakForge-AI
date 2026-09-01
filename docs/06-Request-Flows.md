@@ -112,3 +112,85 @@ User opens History page.
 2. Backend queries database.
 3. Backend returns speaking history.
 4. Frontend displays chronological history.
+
+## AI Request Flow
+
+```
+User
+
+↓
+
+Frontend
+
+↓
+
+Backend API
+
+↓
+
+AI Manager
+
+↓
+
+Selected AI Provider
+
+↓
+
+AI Response
+
+↓
+
+Backend
+
+↓
+
+Frontend
+
+↓
+
+User
+```
+
+## Provider Selection Flow
+
+```
+AI Request
+
+↓
+
+Gemini Available?
+
+↓
+
+Yes
+ │
+ ▼
+Gemini
+
+No
+
+↓
+
+Groq Available?
+
+↓
+
+Yes
+ │
+ ▼
+Groq
+
+No
+
+↓
+
+OpenRouter
+
+↓
+
+If all providers fail
+
+↓
+
+Graceful Error Response
+```

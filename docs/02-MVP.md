@@ -1,25 +1,22 @@
 # SpeakForge AI MVP
 
-## Version 1 Features
+## AI Features
 
-- User Login (Google)
-- Daily Speaking Challenge
-- Audio Recording
-- Speech-to-Text
-- AI Feedback
-- Progress Dashboard
-- Daily Streak
-- Speaking History
+SpeakForge Version 1 uses an AI Provider Layer instead of integrating directly with a single AI provider.
 
----
+The application supports multiple AI providers through a common interface.
 
-## Not Included
+### Initial Providers
 
-- Video Analysis
-- Eye Contact Detection
-- Body Language Analysis
-- AI Avatar
-- Payments
-- Notifications
-- Leaderboards
-- Community
+- Google Gemini
+- Groq
+- OpenRouter
+
+### Future Providers
+
+- OpenAI
+- Claude
+- DeepSeek
+- Local Models (Ollama / Faster Whisper)
+
+This architecture allows AI providers to be replaced or extended without changing the application's business logic.
