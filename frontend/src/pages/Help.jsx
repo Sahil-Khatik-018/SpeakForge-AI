@@ -1,7 +1,13 @@
 import { useState } from "react";
+import { motion } from "motion/react";
+import { Loader2, Plus, Send } from "lucide-react";
 import { useAuth } from "../context/useAuth";
 import { submitContactMessage } from "../services/contact.service";
 import AppShell from "../components/AppShell.jsx";
+import Mascot from "../components/brand/Mascot";
+import { MASCOT_NAME } from "../components/brand/mascotName";
+import { Bubble, Card, Item, Note, PageHead } from "../components/app/ui";
+import { btn, field } from "../components/app/styles";
 
 export default function Help({ onNavigate }) {
   const { user, logout } = useAuth();
@@ -46,152 +52,90 @@ export default function Help({ onNavigate }) {
     }
   };
 
+  const faqs = [
+    { q: "The mic isn't working", a: "Click the lock icon next to the address bar, allow Microphone, then reload the page." },
+    { q: "Where is my recording?", a: "Nowhere. Audio is processed in memory and thrown away. Only the transcript and scores are saved." },
+    { q: "How do I get my data?", a: "Home → Your data → Download my data. You get everything as a JSON file." },
+  ];
+
   return (
-    <AppShell
-      activePage="help"
-      onNavigate={onNavigate}
-      user={user}
-      onLogout={logout}
-      maxWidthClass="max-w-4xl"
-      headerLeft={
-        <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-          Support &amp; Contact
-        </span>
-      }
-    >
-      <div>
-        <h1 className="font-headline text-headline-lg-mobile sm:text-headline-md text-light-on-surface dark:text-dark-on-surface mb-gutter-xs">
-          Help &amp; Support
-        </h1>
-        <p className="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-          Questions about microphone permissions, account exports, or evaluation
-          feedback? Send us a message.
-        </p>
-      </div>
+    <AppShell activePage="help" onNavigate={onNavigate} user={user} onLogout={logout} headerLeft={<span>Help</span>}>
+      <PageHead eyebrow="Help" title={<>Stuck on something? <em className="text-ember">Ask us.</em></>} />
 
-      <article className="bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md border border-light-outline dark:border-dark-outline rounded-xl p-gutter-lg sm:p-gutter-xl shadow-sm">
-        <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
-          {error && (
-            <div
-              role="alert"
-              className="p-gutter-md rounded-md bg-light-surface-secondary dark:bg-dark-surface-secondary border border-error flex items-start gap-gutter-sm"
+      <Item className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="lg:col-span-5 flex flex-col gap-3">
+          {faqs.map((f, i) => (
+            <motion.details
+              key={f.q}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.15 + i * 0.07 }}
+              className="group rounded-[20px] bg-card border border-line px-5 py-4 open:pb-5"
             >
-              <span
-                className="material-symbols-outlined text-title-md text-error shrink-0"
-                aria-hidden="true"
-              >
-                error
-              </span>
-              <p className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
-                {error}
-              </p>
-            </div>
-          )}
+              <summary className="flex items-center justify-between gap-3 cursor-pointer list-none font-label text-[15px] font-medium text-fg [&::-webkit-details-marker]:hidden">
+                {f.q}
+                <Plus size={17} className="text-muted shrink-0 transition-transform duration-300 group-open:rotate-45" />
+              </summary>
+              <p className="mt-3 font-body text-[14px] leading-relaxed text-muted">{f.a}</p>
+            </motion.details>
+          ))}
+          <div className="mt-3 flex items-end gap-3 px-1">
+            <Mascot mood={success ? "happy" : submitting ? "thinking" : "idle"} size={64} title={MASCOT_NAME} />
+            <Bubble className="mb-6">{success ? "Got it. We'll reply by email." : "Not here? Write to us. A real person reads it."}</Bubble>
+          </div>
+        </div>
 
-          {success && (
-            <div
-              role="status"
-              className="p-gutter-md rounded-md bg-light-surface-secondary dark:bg-dark-surface-secondary border border-success flex items-start gap-gutter-sm"
-            >
-              <span
-                className="material-symbols-outlined text-title-md text-success shrink-0"
-                aria-hidden="true"
-              >
-                check_circle
-              </span>
-              <p className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
-                {success}
-              </p>
-            </div>
-          )}
+        <Card className="lg:col-span-7 p-6 sm:p-8">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+            {error && <Note>{error}</Note>}
+            {success && <Note tone="success">{success}</Note>}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-            <label className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                Full name
-              </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <label className="flex flex-col gap-2">
+                <span className="font-label text-[13px] text-fg">Name</span>
+                <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className={field} />
+              </label>
+              <label className="flex flex-col gap-2">
+                <span className="font-label text-[13px] text-fg">Email</span>
+                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={field} />
+              </label>
+            </div>
+
+            <label className="flex flex-col gap-2">
+              <span className="font-label text-[13px] text-fg">Subject</span>
               <input
                 type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Your name"
-                className="w-full px-gutter-md py-gutter-sm rounded-[10px] bg-light-surface dark:bg-dark-surface-secondary border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-accent"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                placeholder="e.g. Mic not working on Android Chrome"
+                className={field}
               />
             </label>
 
-            <label className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                Email address
-              </span>
-              <div className="relative flex items-center">
-                <span
-                  className="material-symbols-outlined text-title-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary absolute left-gutter-md pointer-events-none"
-                  aria-hidden="true"
-                >
-                  mail
-                </span>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full pl-10 pr-gutter-md py-gutter-sm rounded-[10px] bg-light-surface dark:bg-dark-surface-secondary border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-accent"
-                />
-              </div>
-            </label>
-          </div>
-
-          <label className="flex flex-col gap-gutter-xs">
-            <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-              Subject
-            </span>
-            <input
-              type="text"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              placeholder="e.g., Microphone permission on Android Chrome"
-              className="w-full px-gutter-md py-gutter-sm rounded-[10px] bg-light-surface dark:bg-dark-surface-secondary border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-accent"
-            />
-          </label>
-
-          <label className="flex flex-col gap-gutter-xs">
-            <div className="flex items-center justify-between">
-              <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+            <label className="flex flex-col gap-2">
+              <span className="flex items-center justify-between font-label text-[13px] text-fg">
                 Message
+                <span className="font-mono text-[11.5px] text-muted tabular-nums">{message.length} / 2000</span>
               </span>
-              <span className="font-mono text-mono-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums">
-                {message.length} / 2000
-              </span>
-            </div>
-            <textarea
-              rows={5}
-              maxLength={2000}
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="Describe your question or issue..."
-              className="w-full px-gutter-md py-gutter-sm rounded-[10px] bg-light-surface dark:bg-dark-surface-secondary border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-accent"
-            />
-          </label>
+              <textarea
+                rows={6}
+                maxLength={2000}
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                placeholder="Tell us what happened…"
+                className={`${field} h-auto py-3 resize-y`}
+              />
+            </label>
 
-          <div className="flex justify-end pt-gutter-xs">
-            <button
-              type="submit"
-              disabled={submitting}
-              className="inline-flex items-center gap-gutter-sm px-gutter-xl py-gutter-md rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity duration-state-change disabled:opacity-50"
-            >
-              <span>
-                {submitting ? "Sending..." : "Send Support Message"}
-              </span>
-              <span
-                className="material-symbols-outlined text-title-md"
-                aria-hidden="true"
-              >
-                send
-              </span>
-            </button>
-          </div>
-        </form>
-      </article>
+            <div className="flex justify-end">
+              <button type="submit" disabled={submitting} className={btn.primary}>
+                {submitting ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} />}
+                {submitting ? "Sending…" : "Send message"}
+              </button>
+            </div>
+          </form>
+        </Card>
+      </Item>
     </AppShell>
   );
 }

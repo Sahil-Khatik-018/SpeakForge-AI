@@ -29,8 +29,11 @@ export const sanitizeInput = (req, _res, next) => {
   if (req.body && typeof req.body === "object") {
     stripDangerousKeys(req.body);
   }
+  // Express 5 makes req.query a getter that re-parses the URL on every read, so cleaning it
+  // in place has no effect. Replace it with a cleaned, stable copy instead.
   if (req.query && typeof req.query === "object") {
-    stripDangerousKeys(req.query);
+    const cleanQuery = stripDangerousKeys({ ...req.query });
+    Object.defineProperty(req, "query", { value: cleanQuery, writable: true, configurable: true, enumerable: true });
   }
   if (req.params && typeof req.params === "object") {
     stripDangerousKeys(req.params);

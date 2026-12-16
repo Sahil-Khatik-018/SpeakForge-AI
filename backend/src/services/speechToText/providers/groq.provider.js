@@ -106,12 +106,9 @@ const transcribeWithGroq = async (
       // ignore parse failure, use generic message below
     }
 
-    throw new ApiError(
-      502,
-      `Speech-to-text failed.${
-        providerMessage ? ` (${providerMessage})` : ""
-      }`
-    );
+    // Provider details go to the server log only; the user gets a plain message.
+    console.warn(`⚠️ Groq STT returned ${response.status}: ${providerMessage}`);
+    throw new ApiError(502, "We couldn't transcribe that recording. Please try again.");
   }
 
   const data = await response.json();

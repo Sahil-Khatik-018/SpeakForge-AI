@@ -2,6 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import compression from 'compression';
+import { isDBReady } from './config/db.js';
 import errorHandler from './middleware/errorHandler.js';
 import ApiError from './utils/ApiError.js';
 import { createRateLimiter } from './middleware/rateLimiter.middleware.js';
@@ -34,18 +36,26 @@ const corsOptions = {
 };
 
 const apiLimiter = createRateLimiter({
+  name: "api",
   windowMs: 60 * 1000,
   max: 120,
   keyGenerator: (req) => req.ip || "unknown",
   message: "Too many requests from this IP. Please slow down.",
 });
 
+app.disable("x-powered-by");
 app.use(helmet()); // Add security-focused HTTP headers to help protect the Express application against common web vulnerabilities.
 app.use(cors(corsOptions)); // Restrict Cross-Origin Resource Sharing to configured frontend origins.
 app.use(express.json({ limit: "100kb" })); // Parse incoming JSON request bodies with a safe size cap.
 app.use(express.urlencoded({ extended: true, limit: "100kb" })); // Parse URL-encoded form data with a safe size cap.
 app.use(sanitizeInput); // Strip MongoDB operators ($gt/$ne/.) and prototype-pollution keys across body, query, and params.
-app.use(morgan("dev")); // Log incoming HTTP requests in development format.
+app.use(compression()); // Gzip JSON responses to cut bandwidth.
+// Short logs in development; standard access logs in production. Health checks are skipped.
+app.use(
+  morgan(process.env.NODE_ENV === "production" ? "combined" : "dev", {
+    skip: (req) => req.path === "/health",
+  })
+);
 
 app.get("/", (req, res) => {
     res.status(200).json({
@@ -54,10 +64,13 @@ app.get("/", (req, res) => {
     });
 });
 
+// Load balancers use this: it fails (503) when the database is unreachable,
+// so traffic is sent to a healthy instance instead.
 app.get("/health", (req, res) => {
-    res.status(200).json({
-        success: true,
-        status: "ok",
+    const db = isDBReady();
+    res.status(db ? 200 : 503).json({
+        success: db,
+        status: db ? "ok" : "degraded",
     });
 });
 
@@ -68,6 +81,11 @@ app.use("/api/practice", practiceRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/contact", contactRoutes);
 app.use("/api/reviews", reviewRoutes);
+
+// Unknown API routes get a clean 404 instead of Express's HTML page.
+app.use((req, res) => {
+    res.status(404).json({ success: false, statusCode: 404, message: "Not found." });
+});
 
 app.use(errorHandler);
 

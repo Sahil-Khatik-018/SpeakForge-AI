@@ -1,17 +1,20 @@
-import ThemeToggle from "./ThemeToggle.jsx";
-import { useTheme } from "../context/useTheme.js";
+import { motion } from "motion/react";
+import { Home, LifeBuoy, LineChart, LogOut, Mic } from "lucide-react";
+import Wordmark from "./brand/Wordmark";
+import Mascot from "./brand/Mascot";
+import { MASCOT_NAME } from "./brand/mascotName";
+import { ThemeButton } from "./landing/Nav";
+import { Stagger } from "./app/ui";
+import usePageMeta from "../utils/usePageMeta";
 
 const NAV_ITEMS = [
-  { key: "dashboard", label: "Dashboard", mobileLabel: "Home", icon: "home" },
-  { key: "practice", label: "Practice", mobileLabel: "Practice", icon: "mic" },
-  {
-    key: "progress",
-    label: "Progress",
-    mobileLabel: "Progress",
-    icon: "trending_up",
-  },
-  { key: "help", label: "Help", mobileLabel: "Help", icon: "help_outline" },
+  { key: "dashboard", label: "Home", icon: Home },
+  { key: "practice", label: "Practice", icon: Mic },
+  { key: "progress", label: "Progress", icon: LineChart },
+  { key: "help", label: "Help", icon: LifeBuoy },
 ];
+
+const PAGE_TITLES = { dashboard: "Home", practice: "Practice", result: "Your feedback", progress: "Progress", help: "Help" };
 
 const getInitials = (name, email) => {
   if (typeof name === "string" && name.trim()) {
@@ -27,6 +30,25 @@ const getInitials = (name, email) => {
   return "SF";
 };
 
+const isActiveKey = (activePage, key) =>
+  activePage === key || (activePage === "result" && key === "dashboard");
+
+function Avatar({ user }) {
+  const initials = getInitials(user?.name, user?.email);
+  return user?.profilePicture ? (
+    <img
+      src={user.profilePicture}
+      alt={user.name || "Your profile"}
+      referrerPolicy="no-referrer"
+      className="w-8 h-8 rounded-full object-cover ring-1 ring-line"
+    />
+  ) : (
+    <span className="w-8 h-8 rounded-full bg-ember text-ink grid place-items-center font-label text-[12px] font-semibold">
+      {initials}
+    </span>
+  );
+}
+
 export default function AppShell({
   activePage,
   onNavigate,
@@ -39,149 +61,92 @@ export default function AppShell({
   hideMobileHeader = false,
   children,
 }) {
-  const { resolvedTheme, setTheme } = useTheme();
-  const initials = getInitials(user?.name, user?.email);
-
-  const toggleMobileTheme = () => {
-    setTheme(resolvedTheme === "dark" ? "light" : "dark");
-  };
-
+  usePageMeta({ title: PAGE_TITLES[activePage] || "Home", noindex: true });
   return (
-    <div className="min-h-screen flex bg-light-background dark:bg-dark-background text-light-on-surface dark:text-dark-on-surface">
-      {/* Desktop Left Sidebar */}
-      <aside className="hidden md:flex md:w-60 shrink-0 min-h-screen sticky top-0 h-screen flex-col justify-between bg-light-surface/80 dark:bg-dark-surface/80 backdrop-blur-md border-r border-light-outline dark:border-dark-outline p-gutter-lg">
-        <div className="flex flex-col gap-gutter-xl">
+    <div className="grain min-h-screen flex bg-page text-fg">
+      {/* Desktop sidebar */}
+      <aside className="hidden md:flex md:w-[232px] shrink-0 sticky top-0 h-screen flex-col justify-between border-r border-line px-4 py-6">
+        <div className="flex flex-col gap-10">
           <button
             type="button"
             onClick={() => onNavigate("dashboard")}
-            className="flex items-center gap-gutter-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md"
+            className="self-start px-2 text-[22px] text-fg rounded-md"
+            aria-label="SpeakForge home"
           >
-            <span className="w-8 h-8 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center shrink-0">
-              <span
-                className="material-symbols-outlined text-title-md"
-                aria-hidden="true"
-              >
-                graphic_eq
-              </span>
-            </span>
-            <span className="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">
-              SpeakForge AI
-            </span>
+            <Wordmark />
           </button>
 
-          <nav aria-label="Primary navigation" className="flex flex-col gap-gutter-xs">
+          <nav aria-label="Primary navigation" className="flex flex-col gap-1">
             {NAV_ITEMS.map((item) => {
-              const isActive =
-                activePage === item.key ||
-                (activePage === "result" && item.key === "dashboard");
+              const active = isActiveKey(activePage, item.key);
+              const Icon = item.icon;
               return (
                 <button
                   key={item.key}
                   type="button"
                   onClick={() => onNavigate(item.key)}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full font-label text-label-lg transition-colors duration-state-change text-left ${
-                    isActive
-                      ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary"
-                      : "text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface"
+                  aria-current={active ? "page" : undefined}
+                  className={`group relative flex items-center gap-3 h-11 px-3.5 rounded-full font-label text-[14px] font-medium text-left transition-colors ${
+                    active ? "text-on-invert" : "text-muted hover:text-fg"
                   }`}
                 >
-                  <span
-                    className="material-symbols-outlined text-title-md"
-                    aria-hidden="true"
-                  >
-                    {item.icon}
-                  </span>
-                  <span>{item.label}</span>
+                  {active && (
+                    <motion.span
+                      layoutId="sidebar-active"
+                      className="absolute inset-0 rounded-full bg-invert"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    />
+                  )}
+                  {!active && (
+                    <span className="absolute inset-0 rounded-full bg-card-2 opacity-0 group-hover:opacity-100 transition-opacity" />
+                  )}
+                  <Icon size={18} strokeWidth={1.9} className="relative" />
+                  <span className="relative">{item.label}</span>
+                  {active && <span className="relative ml-auto w-1.5 h-1.5 rounded-full bg-ember" />}
                 </button>
               );
             })}
           </nav>
         </div>
 
-        <div className="pt-gutter-md border-t border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-            18+ · Audio never stored
-          </span>
+        <div className="rounded-[20px] border border-line bg-card p-3.5 flex items-center gap-3">
+          <Mascot mood="idle" size={38} title={MASCOT_NAME} />
+          <p className="font-body text-[12.5px] leading-snug text-muted">
+            <span className="text-fg font-medium">{MASCOT_NAME} is here.</span> Recordings are never saved. 18+ only.
+          </p>
         </div>
       </aside>
 
-      {/* Main Workspace */}
-      <div
-        className={`flex-1 flex flex-col min-w-0 ${
-          hideMobileNav ? "" : "pb-24 md:pb-0"
-        }`}
-      >
-        {/* Top Utility Bar */}
+      {/* Main column */}
+      <div className={`flex-1 flex flex-col min-w-0 ${hideMobileNav ? "" : "pb-28 md:pb-0"}`}>
         <header
-          className={`sticky top-0 z-30 bg-light-background/70 md:bg-light-background/90 dark:bg-dark-background/65 md:dark:bg-dark-background/90 backdrop-blur-xl md:backdrop-blur-md border-b border-light-outline/80 dark:border-dark-outline/80 ${
+          className={`sticky top-0 z-30 bg-page/80 backdrop-blur-xl border-b border-line/70 ${
             hideMobileHeader ? "hidden md:block" : ""
           }`}
         >
-          <div
-            className={`${maxWidthClass} mx-auto px-gutter-md sm:px-gutter-lg h-14 md:h-16 flex items-center justify-between gap-gutter-md`}
-          >
-            <div className="flex items-center gap-gutter-sm min-w-0">
-              <div className="flex md:hidden items-center gap-gutter-sm">
-                <span className="w-7 h-7 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center shrink-0">
-                  <span
-                    className="material-symbols-outlined text-body-lg"
-                    aria-hidden="true"
-                  >
-                    graphic_eq
-                  </span>
-                </span>
-                <span className="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface whitespace-nowrap">
-                  SpeakForge AI
-                </span>
-              </div>
-
-              <div className="hidden md:flex items-center min-w-0">
-                {headerLeft || (
-                  <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary truncate">
-                    Daily Speaking &amp; Interview Coach
-                  </span>
-                )}
+          <div className={`${maxWidthClass} mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4`}>
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="md:hidden text-[20px] text-fg">
+                <Wordmark />
+              </span>
+              <div className="hidden md:flex items-center min-w-0 font-mono text-[12px] uppercase tracking-[0.12em] text-muted">
+                {headerLeft || <span className="truncate">Daily speaking coach</span>}
               </div>
             </div>
 
-            <div className="flex items-center gap-gutter-sm shrink-0">
-              <ThemeToggle displayClass="hidden sm:inline-flex" />
-
-              <button
-                type="button"
-                onClick={toggleMobileTheme}
-                aria-label="Toggle theme"
-                className="sm:hidden w-9 h-9 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline flex items-center justify-center text-light-on-surface dark:text-dark-on-surface"
-              >
-                <span
-                  className="material-symbols-outlined text-title-md"
-                  aria-hidden="true"
-                >
-                  {resolvedTheme === "dark" ? "light_mode" : "dark_mode"}
-                </span>
-              </button>
-
+            <div className="flex items-center gap-1.5 shrink-0">
+              <ThemeButton />
               {headerRight || (
-                <div className="flex items-center gap-gutter-sm pl-gutter-sm border-l border-light-outline dark:border-dark-outline">
-                  {user?.picture ? (
-                    <img
-                      src={user.picture}
-                      alt={user.name || "User"}
-                      referrerPolicy="no-referrer"
-                      className="w-8 h-8 rounded-full object-cover border border-light-outline dark:border-dark-outline"
-                    />
-                  ) : (
-                    <span className="w-8 h-8 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center font-label text-label-md">
-                      {initials}
-                    </span>
-                  )}
+                <div className="flex items-center gap-2 pl-2 ml-1 border-l border-line">
+                  <Avatar user={user} />
                   <button
                     type="button"
                     onClick={onLogout}
-                    className="hidden sm:inline font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:opacity-75 transition-opacity duration-state-change"
+                    aria-label="Sign out"
+                    className="w-9 h-9 sm:w-auto sm:px-3 rounded-full grid sm:flex place-items-center items-center gap-1.5 font-label text-[13px] text-muted hover:text-fg hover:bg-card-2 transition-colors"
                   >
-                    Sign out
+                    <LogOut size={16} strokeWidth={1.9} />
+                    <span className="hidden sm:inline">Sign out</span>
                   </button>
                 </div>
               )}
@@ -189,56 +154,42 @@ export default function AppShell({
           </div>
         </header>
 
-        <main
-          className={`flex-1 ${maxWidthClass} w-full mx-auto px-gutter-md sm:px-gutter-lg py-gutter-lg md:py-gutter-xl flex flex-col gap-gutter-lg`}
+        <Stagger
+          as="main"
+          className={`flex-1 ${maxWidthClass} w-full mx-auto px-5 sm:px-8 py-8 md:py-12 flex flex-col gap-6`}
         >
           {children}
-        </main>
+        </Stagger>
       </div>
 
-      {/* Touch-Friendly Floating Glassy Mobile Bottom Navigation */}
+      {/* Mobile bottom navigation */}
       {!hideMobileNav && (
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden fixed bottom-3 inset-x-3 z-30 h-16 px-gutter-sm rounded-2xl bg-light-surface/65 dark:bg-dark-surface/55 backdrop-blur-xl border border-light-outline/80 dark:border-dark-outline/80 shadow-lg flex items-center justify-around"
+          className="md:hidden fixed bottom-4 inset-x-4 z-30 h-16 p-1.5 rounded-full bg-ink/95 dark:bg-card/95 backdrop-blur-xl border border-ink-soft dark:border-line shadow-[0_18px_40px_-16px_rgba(22,19,15,0.55)] flex items-center"
         >
           {NAV_ITEMS.map((item) => {
-            const isActive =
-              activePage === item.key ||
-              (activePage === "result" && item.key === "dashboard");
+            const active = isActiveKey(activePage, item.key);
+            const Icon = item.icon;
             return (
               <button
                 key={item.key}
                 type="button"
                 onClick={() => onNavigate(item.key)}
-                aria-current={isActive ? "page" : undefined}
-                className={`flex-1 flex flex-col items-center justify-center py-gutter-xs rounded-xl transition-all duration-surface-enter ease-surface-enter ${
-                  isActive
-                    ? "text-light-primary dark:text-accent"
-                    : "text-light-on-surface-secondary dark:text-dark-on-surface-secondary"
+                aria-current={active ? "page" : undefined}
+                className={`relative flex-1 h-full rounded-full flex items-center justify-center gap-1.5 font-label text-[12.5px] font-medium transition-colors ${
+                  active ? "text-ink" : "text-paper/60 dark:text-muted"
                 }`}
               >
-                <span
-                  className={`flex items-center justify-center rounded-full transition-all duration-surface-enter ease-surface-enter ${
-                    isActive
-                      ? "-translate-y-2.5 w-10 h-10 bg-light-surface/90 dark:bg-dark-surface-secondary/90 backdrop-blur-2xl border border-light-primary/20 dark:border-accent/40 shadow-md"
-                      : "translate-y-0 w-8 h-7"
-                  }`}
-                >
-                  <span
-                    className="material-symbols-outlined text-title-lg"
-                    aria-hidden="true"
-                  >
-                    {item.icon}
-                  </span>
-                </span>
-                <span
-                  className={`font-label text-label-md transition-all duration-state-change ${
-                    isActive ? "-mt-1.5 font-semibold" : ""
-                  }`}
-                >
-                  {item.mobileLabel}
-                </span>
+                {active && (
+                  <motion.span
+                    layoutId="mobile-active"
+                    className="absolute inset-0 rounded-full bg-ember"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  />
+                )}
+                <Icon size={18} strokeWidth={2} className="relative" />
+                {active && <span className="relative">{item.label}</span>}
               </button>
             );
           })}

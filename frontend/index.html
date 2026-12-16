@@ -3,35 +3,51 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SpeakForge AI — Personal AI Speaking Coach</title>
+    <meta name="theme-color" content="#f4efe6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#12100d" media="(prefers-color-scheme: dark)" />
+    <title>SpeakForge — Daily speaking practice for interviews and real life</title>
+    <meta
+      name="description"
+      content="Answer a real interview question out loud, get honest feedback on clarity, filler words and pace, then say it better. Two minutes a day."
+    />
+    <meta property="og:title" content="SpeakForge — Speak like you mean it" />
+    <meta
+      property="og:description"
+      content="Daily speaking drills with honest feedback on clarity, filler words and pace."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SpeakForge" />
+    <meta property="og:locale" content="en_IN" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="SpeakForge — Speak like you mean it" />
+    <meta name="twitter:description" content="Daily speaking drills with honest feedback on clarity, filler words and pace." />
+    <meta name="robots" content="index, follow" />
+    <meta name="application-name" content="SpeakForge" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "SpeakForge",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Web",
+        "description": "Answer a real interview question out loud and get feedback on clarity, filler words and pace. Two minutes a day.",
+        "inLanguage": "en",
+        "audience": { "@type": "Audience", "audienceType": "Students, freshers and job seekers" },
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" }
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap"
       rel="stylesheet"
     />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block"
-      rel="stylesheet"
-    />
-    <script>
-      (function () {
-        try {
-          var mode = localStorage.getItem("sf-theme") || "system";
-          var prefersDark =
-            window.matchMedia &&
-            window.matchMedia("(prefers-color-scheme: dark)").matches;
-          if (mode === "dark" || (mode === "system" && prefersDark)) {
-            document.documentElement.classList.add("dark");
-          } else {
-            document.documentElement.classList.remove("dark");
-          }
-        } catch (e) {}
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
-  <body class="bg-light-background dark:bg-dark-background text-light-on-surface dark:text-dark-on-surface font-body antialiased transition-colors duration-theme-switch ease-theme-switch">
+  <body class="bg-page text-fg font-body antialiased">
+    <noscript>SpeakForge needs JavaScript to record and coach your answers. Please turn it on and reload.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

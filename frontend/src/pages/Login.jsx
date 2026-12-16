@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { GoogleLogin } from "@react-oauth/google";
+import { AnimatePresence, motion } from "motion/react";
+import { AlertCircle, ArrowLeft, MicOff, ShieldCheck } from "lucide-react";
 import { useAuth } from "../context/useAuth";
 import { useTheme } from "../context/useTheme";
-import ThemeToggle from "../components/ThemeToggle.jsx";
+import AuthLayout from "../components/AuthLayout";
+import usePageMeta from "../utils/usePageMeta";
 
 export default function Login({ onBack }) {
+  usePageMeta({ title: "Sign in", noindex: true });
   const { loginWithGoogle } = useAuth();
   const { resolvedTheme } = useTheme();
   const [error, setError] = useState("");
@@ -15,7 +19,7 @@ export default function Login({ onBack }) {
     const idToken = credentialResponse?.credential;
 
     if (!idToken) {
-      setError("Google did not return a valid sign-in token.");
+      setError("Google didn't send back a valid sign-in. Try again.");
       return;
     }
 
@@ -23,125 +27,102 @@ export default function Login({ onBack }) {
     try {
       await loginWithGoogle(idToken);
     } catch (err) {
-      const message =
-        err?.response?.data?.message ||
-        "Google sign-in could not be completed. Please try again.";
-      setError(message);
+      setError(err?.response?.data?.message || "We couldn't finish signing you in. Try again.");
     } finally {
       setSigningIn(false);
     }
   };
 
   const handleError = () => {
-    setError("Google sign-in failed or was cancelled. Please try again.");
+    setError("Google sign-in was cancelled or failed. Try again.");
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between p-gutter-md sm:p-gutter-lg bg-light-background dark:bg-dark-background text-light-on-surface dark:text-dark-on-surface">
-      {/* Minimal Auth Header */}
-      <header className="max-w-5xl w-full mx-auto flex items-center justify-between gap-gutter-md">
+    <AuthLayout
+      mood={signingIn ? "thinking" : error ? "cheer" : "wave"}
+      panelTitle={
+        <>
+          Good to see you. <em className="text-ember">Ready to talk?</em>
+        </>
+      }
+      panelNote="Sign in, answer one question, and get your first feedback in about two minutes."
+      topLeft={
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-gutter-xs font-label text-label-lg text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change"
+          className="hidden lg:inline-flex items-center gap-1.5 font-label text-[14px] text-muted hover:text-fg transition-colors"
         >
-          <span
-            className="material-symbols-outlined text-title-md"
-            aria-hidden="true"
-          >
-            arrow_back
-          </span>
-          <span>Back to home</span>
+          <ArrowLeft size={16} /> Back to home
         </button>
+      }
+    >
+      <h1 className="font-serif text-[44px] sm:text-[56px] leading-[1] tracking-[-0.01em]">
+        Sign in to <em className="text-ember">practice.</em>
+      </h1>
+      <p className="mt-4 font-body text-[16px] text-muted leading-relaxed max-w-[42ch]">
+        One tap with Google. We use your name, email and photo for your account, nothing else.
+      </p>
 
-        <ThemeToggle />
-      </header>
-
-      {/* Centered Auth Card */}
-      <main className="w-full max-w-md mx-auto my-auto py-gutter-xl">
-        <article className="bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline rounded-xl p-gutter-xl flex flex-col gap-gutter-lg shadow-sm">
-          <div className="flex flex-col items-center text-center gap-gutter-sm">
-            <span className="w-12 h-12 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center mb-gutter-xs">
-              <span
-                className="material-symbols-outlined text-headline-md"
-                aria-hidden="true"
-              >
-                graphic_eq
-              </span>
-            </span>
-            <h1 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-              Sign in to SpeakForge AI
-            </h1>
-            <p className="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-pretty">
-              Continue with your Google account to start daily speaking drills
-              and track your interview feedback.
-            </p>
-          </div>
-
-          {/* Google OAuth Button */}
-          <div className="flex flex-col items-center gap-gutter-sm">
-            <div className={signingIn ? "opacity-60 pointer-events-none" : ""}>
-              <GoogleLogin
-                onSuccess={handleSuccess}
-                onError={handleError}
-                theme={resolvedTheme === "dark" ? "filled_black" : "outline"}
-                shape="pill"
-                size="large"
-                text="continue_with"
-              />
-            </div>
-            {signingIn && (
-              <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-                Signing in with Google...
-              </span>
-            )}
-          </div>
-
-          {/* Error Banner */}
-          {error && (
-            <div
-              role="alert"
-              className="p-gutter-md rounded-md bg-light-surface-secondary dark:bg-dark-surface-secondary border border-error flex items-start gap-gutter-sm"
+      <div className="mt-9 flex flex-col items-start gap-3">
+        <div className={`transition-opacity ${signingIn ? "opacity-50 pointer-events-none" : ""}`}>
+          <GoogleLogin
+            onSuccess={handleSuccess}
+            onError={handleError}
+            theme={resolvedTheme === "dark" ? "filled_black" : "outline"}
+            shape="pill"
+            size="large"
+            text="continue_with"
+          />
+        </div>
+        <AnimatePresence>
+          {signingIn && (
+            <motion.span
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="font-label text-[13px] text-muted"
             >
-              <span
-                className="material-symbols-outlined text-title-md text-error shrink-0"
-                aria-hidden="true"
-              >
-                error
-              </span>
-              <p className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
-                {error}
-              </p>
-            </div>
+              Signing you in…
+            </motion.span>
           )}
+        </AnimatePresence>
+      </div>
 
-          {/* 18+ & Privacy Note */}
-          <div className="p-gutter-md rounded-lg bg-light-surface-secondary dark:bg-dark-surface-secondary border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
-            <div className="flex items-center gap-gutter-xs">
-              <span
-                className="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary"
-                aria-hidden="true"
-              >
-                shield
-              </span>
-              <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                18+ &amp; Audio Privacy Promise
-              </span>
+      <AnimatePresence>
+        {error && (
+          <motion.div
+            role="alert"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="mt-6 flex items-start gap-3 rounded-2xl border border-error/40 bg-error/5 p-4">
+              <AlertCircle size={18} className="text-error shrink-0 mt-0.5" />
+              <p className="font-body text-[14px] text-fg">{error}</p>
             </div>
-            <p className="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-              SpeakForge AI is for users aged 18+. Your microphone recordings
-              are processed in memory and never stored. Only transcripts and
-              evaluation scores are saved.
-            </p>
-          </div>
-        </article>
-      </main>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      <footer className="max-w-5xl w-full mx-auto text-center">
-        <p className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-          Protected by Google OAuth · Download or delete your data anytime
-        </p>
-      </footer>
-    </div>
+      <ul className="mt-10 pt-6 border-t border-line flex flex-col gap-3 font-body text-[14px] text-muted">
+        <li className="flex items-start gap-3">
+          <MicOff size={17} className="text-ember shrink-0 mt-0.5" strokeWidth={1.8} />
+          Your recordings are never saved, only the transcript and scores.
+        </li>
+        <li className="flex items-start gap-3">
+          <ShieldCheck size={17} className="text-ember shrink-0 mt-0.5" strokeWidth={1.8} />
+          For adults 18+. Download or delete your data anytime.
+        </li>
+      </ul>
+
+      <button
+        type="button"
+        onClick={onBack}
+        className="lg:hidden mt-8 inline-flex items-center gap-1.5 font-label text-[14px] text-muted hover:text-fg"
+      >
+        <ArrowLeft size={16} /> Back to home
+      </button>
+    </AuthLayout>
   );
 }

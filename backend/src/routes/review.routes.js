@@ -11,6 +11,7 @@ import {
 const router = express.Router();
 
 const reviewWriteLimiter = createRateLimiter({
+  name: "review-write",
   windowMs: 60 * 60 * 1000,
   max: 10,
   message: "Too many review updates. Please try again later.",

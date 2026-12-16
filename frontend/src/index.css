@@ -1,36 +1,49 @@
 @import "tailwindcss";
+@import "lenis/dist/lenis.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-accent: #c8f16b;
-  --color-on-accent: #18211d;
-  --color-success: #15803d;
+  /* Brand palette: "Ink and ember" */
+  --color-ink: #16130f;
+  --color-ink-soft: #2a251f;
+  --color-paper: #f4efe6;
+  --color-paper-deep: #ebe4d6;
+  --color-ember: #e8552a;
+  --color-ember-deep: #b83e17;
+  --color-ember-soft: #f9d9c9;
+  --color-sun: #ffc857;
+  --color-sage: #2f5d50;
+  --color-sage-soft: #d7e5dc;
+
+  --color-accent: #e8552a;
+  --color-on-accent: #16130f;
+  --color-success: #2f7a4f;
   --color-on-success: #ffffff;
-  --color-info: #4338ca;
+  --color-info: #3b4cca;
   --color-on-info: #ffffff;
   --color-warning: #b45309;
   --color-on-warning: #ffffff;
-  --color-error: #b91c1c;
+  --color-error: #c2261b;
   --color-on-error: #ffffff;
 
-  --color-light-background: #f7f8f5;
-  --color-light-surface: #ffffff;
-  --color-light-surface-secondary: #eef2ed;
-  --color-light-on-surface: #18211d;
-  --color-light-on-surface-secondary: #66706a;
-  --color-light-outline: #e3e8e2;
-  --color-light-primary: #1e3a30;
-  --color-light-on-primary: #ffffff;
+  --color-light-background: #f4efe6;
+  --color-light-surface: #fbf8f3;
+  --color-light-surface-secondary: #ebe4d6;
+  --color-light-on-surface: #16130f;
+  --color-light-on-surface-secondary: #675f54;
+  --color-light-outline: #ddd3c2;
+  --color-light-primary: #16130f;
+  --color-light-on-primary: #f8f4ec;
 
-  --color-dark-background: #0d1210;
-  --color-dark-surface: #151d19;
-  --color-dark-surface-secondary: #1d2822;
-  --color-dark-on-surface: #f2f5f0;
-  --color-dark-on-surface-secondary: #a5b1a8;
-  --color-dark-outline: #2b3830;
-  --color-dark-primary: #c8f16b;
-  --color-dark-on-primary: #0d1210;
+  --color-dark-background: #12100d;
+  --color-dark-surface: #1b1814;
+  --color-dark-surface-secondary: #262119;
+  --color-dark-on-surface: #f3ede3;
+  --color-dark-on-surface-secondary: #a89f92;
+  --color-dark-outline: #352f27;
+  --color-dark-primary: #f0683a;
+  --color-dark-on-primary: #16130f;
 
   --radius-sm: 6px;
   --radius-md: 12px;
@@ -46,51 +59,53 @@
   --spacing-section: 48px;
   --spacing-page-margin: 24px;
 
-  --font-display: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-headline: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-title: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-label: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --font-headline: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --font-title: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-label: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --text-display-lg: 48px;
-  --text-display-lg--line-height: 54px;
+  --text-display-lg: 60px;
+  --text-display-lg--line-height: 62px;
   --text-display-lg--letter-spacing: -1.2px;
-  --text-display-lg--font-weight: 600;
+  --text-display-lg--font-weight: 400;
 
-  --text-display-lg-mobile: 32px;
-  --text-display-lg-mobile--line-height: 38px;
-  --text-display-lg-mobile--letter-spacing: -0.75px;
-  --text-display-lg-mobile--font-weight: 600;
+  --text-display-lg-mobile: 40px;
+  --text-display-lg-mobile--line-height: 44px;
+  --text-display-lg-mobile--letter-spacing: -0.6px;
+  --text-display-lg-mobile--font-weight: 400;
 
-  --text-headline-lg: 34px;
-  --text-headline-lg--line-height: 40px;
-  --text-headline-lg--letter-spacing: -0.7px;
-  --text-headline-lg--font-weight: 600;
+  --text-headline-lg: 42px;
+  --text-headline-lg--line-height: 46px;
+  --text-headline-lg--letter-spacing: -0.6px;
+  --text-headline-lg--font-weight: 400;
 
-  --text-headline-lg-mobile: 26px;
-  --text-headline-lg-mobile--line-height: 32px;
-  --text-headline-lg-mobile--letter-spacing: -0.5px;
-  --text-headline-lg-mobile--font-weight: 600;
+  --text-headline-lg-mobile: 32px;
+  --text-headline-lg-mobile--line-height: 36px;
+  --text-headline-lg-mobile--letter-spacing: -0.4px;
+  --text-headline-lg-mobile--font-weight: 400;
 
-  --text-headline-md: 24px;
-  --text-headline-md--line-height: 30px;
-  --text-headline-md--letter-spacing: -0.4px;
-  --text-headline-md--font-weight: 600;
+  --text-headline-md: 30px;
+  --text-headline-md--line-height: 34px;
+  --text-headline-md--letter-spacing: -0.3px;
+  --text-headline-md--font-weight: 400;
 
   --text-title-lg: 20px;
   --text-title-lg--line-height: 26px;
-  --text-title-lg--letter-spacing: -0.25px;
+  --text-title-lg--letter-spacing: -0.3px;
   --text-title-lg--font-weight: 600;
 
   --text-title-md: 16px;
   --text-title-md--line-height: 22px;
-  --text-title-md--letter-spacing: -0.15px;
+  --text-title-md--letter-spacing: -0.2px;
   --text-title-md--font-weight: 600;
 
-  --text-body-lg: 16px;
-  --text-body-lg--line-height: 25px;
-  --text-body-lg--letter-spacing: 0px;
+  --text-body-lg: 17px;
+  --text-body-lg--line-height: 27px;
+  --text-body-lg--letter-spacing: -0.1px;
   --text-body-lg--font-weight: 400;
 
   --text-body-md: 14px;
@@ -100,12 +115,12 @@
 
   --text-label-lg: 14px;
   --text-label-lg--line-height: 20px;
-  --text-label-lg--letter-spacing: 0px;
+  --text-label-lg--letter-spacing: -0.1px;
   --text-label-lg--font-weight: 500;
 
   --text-label-md: 12px;
   --text-label-md--line-height: 16px;
-  --text-label-md--letter-spacing: 0.1px;
+  --text-label-md--letter-spacing: 0px;
   --text-label-md--font-weight: 500;
 
   --text-label-sm: 11px;
@@ -130,13 +145,56 @@
   --ease-state-change: cubic-bezier(0.2, 0, 0, 1);
   --ease-surface-enter: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-theme-switch: ease-out;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Semantic colors that flip with the theme: bg-page, bg-card, text-fg, text-muted, border-line */
+:root {
+  --page: #f4efe6;
+  --card: #fbf8f3;
+  --card-2: #ebe4d6;
+  --fg: #16130f;
+  --muted: #675f54;
+  --line: #ddd3c2;
+  --invert: #16130f;
+  --on-invert: #f4efe6;
+}
+.dark {
+  --page: #12100d;
+  --card: #1b1814;
+  --card-2: #262119;
+  --fg: #f3ede3;
+  --muted: #a89f92;
+  --line: #352f27;
+  --invert: #f3ede3;
+  --on-invert: #16130f;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-card-2: var(--card-2);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-invert: var(--invert);
+  --color-on-invert: var(--on-invert);
 }
 
 @layer base {
   html {
-    scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    font-family: var(--font-body);
+  }
+
+  ::selection {
+    background: var(--color-ember);
+    color: var(--color-ink);
   }
 
   button {
@@ -150,19 +208,29 @@
   [hidden] {
     display: none !important;
   }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ember);
+    outline-offset: 2px;
+  }
 }
 
-.material-symbols-outlined {
-  display: inline-block;
-  width: 1em;
-  height: 1em;
-  line-height: 1 !important;
-  box-sizing: content-box;
-  overflow: hidden;
-  white-space: nowrap;
-  direction: ltr;
-  vertical-align: middle;
-  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+/* Paper grain: a very light texture so flat surfaces don't look rendered. */
+.grain {
+  position: relative;
+  isolation: isolate;
+}
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.35;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.09  0 0 0 0 0.07  0 0 0 0 0.06  0 0 0 0.09 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+.dark .grain::after {
+  opacity: 0.6;
 }
 
 @keyframes waveBar {
@@ -180,10 +248,23 @@
   transform-origin: center;
 }
 
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: marquee 40s linear infinite;
+}
+
 @keyframes surfaceEnter {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -192,7 +273,7 @@
 }
 
 .animate-surface-enter {
-  animation: surfaceEnter 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: surfaceEnter 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -200,6 +281,7 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

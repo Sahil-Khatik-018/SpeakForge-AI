@@ -1,34 +1,20 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowLeft, Check, CheckCircle2, Lightbulb, RotateCcw, Sparkles, Target, ThumbsDown, ThumbsUp } from "lucide-react";
 import { useAuth } from "../context/useAuth";
 import { ratePracticeFeedback } from "../services/practice.service";
 import AppShell from "../components/AppShell.jsx";
+import Mascot from "../components/brand/Mascot";
+import { MASCOT_NAME } from "../components/brand/mascotName";
+import { Bar, Bubble, Card, CountUp, Eyebrow, Item, ScoreRing } from "../components/app/ui";
+import { btn, scoreTone } from "../components/app/styles";
+import { rememberPhrases } from "../utils/userStore";
 
-const getScoreStatus = (score) => {
-  if (score >= 75) {
-    return {
-      label: "Strong Answer",
-      badgeClass: "bg-success text-on-success",
-      barClass: "bg-success",
-    };
-  }
-  if (score >= 50) {
-    return {
-      label: "Good Progress",
-      badgeClass: "bg-info text-on-info",
-      barClass: "bg-info",
-    };
-  }
-  return {
-    label: "Keep Practicing",
-    badgeClass: "bg-warning text-on-warning",
-    barClass: "bg-warning",
-  };
-};
-
-const getBarColorClass = (score) => {
-  if (score >= 75) return "bg-success";
-  if (score >= 50) return "bg-info";
-  return "bg-warning";
+const mascotSays = (score) => {
+  if (score >= 85) return "That was really good. Say it like that in the room.";
+  if (score >= 70) return "Solid answer. A couple of small fixes below.";
+  if (score >= 50) return "Good base. Fix one thing below and try again.";
+  return "Everyone starts here. Pick one tip and go again.";
 };
 
 const countFillerWords = (transcript, fillerWords) => {
@@ -79,7 +65,7 @@ const renderHighlightedTranscript = (transcript, fillerWords) => {
     return (
       <mark
         key={idx}
-        className="px-1 rounded bg-light-surface-secondary dark:bg-dark-surface-secondary text-light-on-surface dark:text-dark-on-surface"
+        className="px-1 rounded-md bg-ember-soft text-ember-deep dark:bg-ember/20 dark:text-[#f0835e] line-through decoration-1"
       >
         {part}
       </mark>
@@ -87,44 +73,66 @@ const renderHighlightedTranscript = (transcript, fillerWords) => {
   });
 };
 
-export default function Result({
-  session,
-  onNavigate,
-  onPracticeAgain,
-  onBackToDashboard,
-  onSessionUpdated,
-}) {
+
+function ListCard({ title, items, icon: Icon, iconClass, delay = 0 }) {
+  return (
+    <Card className="h-full p-6 flex flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <span className={`w-9 h-9 rounded-full grid place-items-center ${iconClass}`}>
+          <Icon size={17} />
+        </span>
+        <h2 className="font-serif text-[24px] leading-none text-fg">{title}</h2>
+      </div>
+      {items.length === 0 ? (
+        <p className="font-body text-[14px] text-muted">Nothing to add here.</p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {items.map((item, idx) => (
+            <motion.li
+              key={idx}
+              initial={{ opacity: 0, x: -6 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: delay + idx * 0.06 }}
+              className="flex gap-2.5 font-body text-[14.5px] leading-relaxed text-fg/85"
+            >
+              <span className="mt-[9px] w-1 h-1 rounded-full bg-muted shrink-0" />
+              <span>{item}</span>
+            </motion.li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+export default function Result({ session, onNavigate, onPracticeAgain, onBackToDashboard, onSessionUpdated }) {
   const { user, logout } = useAuth();
   const [ratingBusy, setRatingBusy] = useState(false);
   const [ratingError, setRatingError] = useState("");
 
+  useEffect(() => {
+    if (session?.evaluation) rememberPhrases(user, session);
+  }, [session, user]);
+
   if (!session || !session.evaluation) {
     return (
-      <AppShell
-        activePage="result"
-        onNavigate={onNavigate}
-        user={user}
-        onLogout={logout}
-      >
-        <div className="bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline rounded-xl p-gutter-xl text-center flex flex-col items-center gap-gutter-md">
-          <p className="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-            No session evaluation found.
-          </p>
-          <button
-            type="button"
-            onClick={onBackToDashboard}
-            className="px-gutter-xl py-gutter-sm rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md"
-          >
-            Back to Dashboard
-          </button>
-        </div>
+      <AppShell activePage="result" onNavigate={onNavigate} user={user} onLogout={logout}>
+        <Item>
+          <Card className="p-10 text-center flex flex-col items-center gap-4">
+            <Mascot mood="sleepy" size={96} />
+            <p className="font-serif text-[28px] text-fg">No feedback here yet.</p>
+            <button type="button" onClick={onBackToDashboard} className={btn.primary}>
+              Back to home
+            </button>
+          </Card>
+        </Item>
       </AppShell>
     );
   }
 
   const { prompt, transcript, evaluation, feedbackUseful } = session;
   const overallScore = evaluation.overallScore ?? 0;
-  const status = getScoreStatus(overallScore);
+  const tone = scoreTone(overallScore);
 
   const categories = [
     { label: "Clarity", score: evaluation.clarity ?? 0 },
@@ -145,14 +153,11 @@ export default function Result({
       if (onSessionUpdated) {
         onSessionUpdated({
           ...session,
-          feedbackUseful:
-            res.feedbackUseful !== undefined ? res.feedbackUseful : useful,
+          feedbackUseful: res.feedbackUseful !== undefined ? res.feedbackUseful : useful,
         });
       }
     } catch (err) {
-      setRatingError(
-        err?.response?.data?.message || "Couldn't save your feedback."
-      );
+      setRatingError(err?.response?.data?.message || "Couldn't save your feedback.");
     } finally {
       setRatingBusy(false);
     }
@@ -165,238 +170,143 @@ export default function Result({
       user={user}
       onLogout={logout}
       headerLeft={
-        <button
-          type="button"
-          onClick={onBackToDashboard}
-          className="inline-flex items-center gap-gutter-xs font-label text-label-lg text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change"
-        >
-          <span
-            className="material-symbols-outlined text-title-md"
-            aria-hidden="true"
-          >
-            arrow_back
-          </span>
-          <span>Back to Dashboard</span>
+        <button type="button" onClick={onBackToDashboard} className="inline-flex items-center gap-2 normal-case tracking-normal font-label text-[14px] text-muted hover:text-fg transition-colors">
+          <ArrowLeft size={16} />
+          Home
         </button>
       }
       headerRight={
-        <button
-          type="button"
-          onClick={onPracticeAgain}
-          className="inline-flex items-center gap-gutter-xs px-gutter-md sm:px-gutter-lg py-gutter-xs rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md whitespace-nowrap hover:opacity-90 transition-opacity duration-state-change"
-        >
-          <span
-            className="material-symbols-outlined text-body-lg"
-            aria-hidden="true"
-          >
-            replay
-          </span>
-          <span>Try Again</span>
+        <button type="button" onClick={onPracticeAgain} className={`${btn.primary} !h-10`}>
+          <RotateCcw size={15} />
+          Try again
         </button>
       }
     >
-      {/* Overall Score + 4 Category Bars */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
-        <article className="lg:col-span-5 bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md border border-light-outline dark:border-dark-outline rounded-xl p-gutter-lg flex flex-col justify-between gap-gutter-md shadow-sm">
-          <div className="flex items-start justify-between gap-gutter-md">
-            <div>
-              <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary block mb-gutter-xs">
-                Overall Score
-              </span>
-              <div className="flex items-center gap-gutter-xs">
-                <span className="font-mono text-display-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                  {overallScore}
-                </span>
-                <span className="font-mono text-title-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-                  / 100
-                </span>
-              </div>
+      {/* Score */}
+      <Item>
+        <Card className="p-6 sm:p-9 grid grid-cols-1 md:grid-cols-[auto_1fr] gap-8 items-center">
+          <ScoreRing value={overallScore} size={184} className="mx-auto">
+            <div className="text-center">
+              <p className="font-serif text-[64px] leading-none text-fg tabular-nums">
+                <CountUp value={overallScore} />
+              </p>
+              <p className="mt-1 font-mono text-[12px] text-muted">out of 100</p>
             </div>
-            <span
-              className={`inline-flex items-center px-gutter-md py-gutter-xs rounded-full font-label text-label-md ${status.badgeClass}`}
-            >
-              {status.label}
+          </ScoreRing>
+
+          <div className="flex flex-col gap-5 min-w-0">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className={`inline-flex items-center h-8 px-3 rounded-full font-label text-[13px] font-medium ${tone.chip}`}>{tone.label}</span>
+              <Eyebrow>Your feedback</Eyebrow>
+            </div>
+            <p className="font-serif text-[26px] sm:text-[30px] leading-[1.15] text-fg text-pretty">{evaluation.summary}</p>
+            <div className="flex items-end gap-3">
+              <Mascot mood={overallScore >= 70 ? "happy" : "cheer"} size={64} title={MASCOT_NAME} />
+              <Bubble className="mb-6 max-w-[320px]">{mascotSays(overallScore)}</Bubble>
+            </div>
+          </div>
+        </Card>
+      </Item>
+
+      {/* Breakdown + fillers */}
+      <Item className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <Card className="lg:col-span-7 p-6 sm:p-7 flex flex-col gap-6">
+          <h2 className="font-serif text-[26px] leading-none text-fg">Breakdown</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
+            {categories.map((cat, i) => (
+              <div key={cat.label} className="flex flex-col gap-2">
+                <div className="flex items-baseline justify-between">
+                  <span className="font-label text-[14px] text-fg">{cat.label}</span>
+                  <span className="font-mono text-[13px] text-muted tabular-nums">{cat.score}</span>
+                </div>
+                <Bar value={cat.score} className={scoreTone(cat.score).bar} delay={0.2 + i * 0.08} />
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <Card className="lg:col-span-5 p-6 sm:p-7 flex flex-col gap-5">
+          <div className="flex items-start justify-between gap-4">
+            <h2 className="font-serif text-[26px] leading-none text-fg">Filler words</h2>
+            <span className="font-serif text-[44px] leading-none text-ember tabular-nums">
+              <CountUp value={fillerWordTotal} />
             </span>
           </div>
-
-          <p className="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-pretty">
-            {evaluation.summary}
-          </p>
-
-          <div className="p-gutter-md rounded-lg bg-light-surface-secondary dark:bg-dark-surface-secondary border border-light-outline dark:border-dark-outline">
-            <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary block mb-gutter-xs">
-              Original Prompt
-            </span>
-            <p className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
-              “{prompt}”
-            </p>
-          </div>
-        </article>
-
-        <article className="lg:col-span-7 bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md border border-light-outline dark:border-dark-outline rounded-xl p-gutter-lg flex flex-col justify-between gap-gutter-md shadow-sm">
-          <h1 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-            Category Breakdown
-          </h1>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-lg">
-            {categories.map((cat) => (
-              <div key={cat.label} className="flex flex-col gap-gutter-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
-                    {cat.label}
-                  </span>
-                  <span className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                    {cat.score} / 100
-                  </span>
-                </div>
-                <div className="h-2.5 rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-surface-enter ${getBarColorClass(
-                      cat.score
-                    )}`}
-                    style={{ width: `${Math.min(100, Math.max(0, cat.score))}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="pt-gutter-md border-t border-light-outline dark:border-dark-outline flex flex-wrap items-center justify-between gap-gutter-md">
-            <div className="flex items-center gap-gutter-sm">
-              <span className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">
-                Filler Words Detected:
-              </span>
-              <span className="font-mono text-mono-md px-gutter-sm py-gutter-xs rounded-sm bg-light-surface-secondary dark:bg-dark-surface-secondary border border-light-outline dark:border-dark-outline tabular-nums">
-                {fillerWordTotal}
-              </span>
-            </div>
-            {fillerCounts.length > 0 && (
-              <div className="flex flex-wrap items-center gap-gutter-xs">
-                {fillerCounts.map((item) => (
-                  <span
-                    key={item.word}
-                    className="px-gutter-md py-gutter-xs rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary border border-light-outline dark:border-dark-outline font-label text-label-md text-light-on-surface dark:text-dark-on-surface"
-                  >
-                    “{item.word}” × {item.count}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        </article>
-      </section>
-
-      {/* Strengths, Weaknesses, Suggestions */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
-        <article className="h-full bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
-          <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-            Strengths
-          </h2>
-          <ul className="flex flex-col gap-gutter-sm font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-            {(evaluation.strengths || []).map((item, idx) => (
-              <li key={idx}>• {item}</li>
-            ))}
-          </ul>
-        </article>
-
-        <article className="h-full bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
-          <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-            Areas to Improve
-          </h2>
-          <ul className="flex flex-col gap-gutter-sm font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-            {(evaluation.weaknesses || []).map((item, idx) => (
-              <li key={idx}>• {item}</li>
-            ))}
-          </ul>
-        </article>
-
-        <article className="h-full bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
-          <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-            Better Phrase Suggestions
-          </h2>
-          <ul className="flex flex-col gap-gutter-sm font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-            {(evaluation.suggestions || []).map((item, idx) => (
-              <li key={idx}>• {item}</li>
-            ))}
-          </ul>
-        </article>
-      </section>
-
-      {/* Transcript + One-Tap Rating */}
-      <section className="bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
-        <header className="flex flex-wrap items-center justify-between gap-gutter-md">
-          <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-            Full Transcript
-          </h2>
-          <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-            Transcribed via Groq · Raw audio discarded
-          </span>
-        </header>
-
-        <p className="font-body text-body-lg text-light-on-surface dark:text-dark-on-surface leading-relaxed max-w-prose">
-          “{renderHighlightedTranscript(transcript, evaluation.fillerWords)}”
-        </p>
-
-        <footer className="pt-gutter-md border-t border-light-outline dark:border-dark-outline flex flex-wrap items-center justify-between gap-gutter-md">
-          {feedbackUseful === true || feedbackUseful === false ? (
-            <div
-              role="status"
-              className="animate-surface-enter flex items-center gap-gutter-sm text-light-on-surface dark:text-dark-on-surface"
-            >
-              <span
-                className="material-symbols-outlined text-title-md text-success dark:text-accent shrink-0"
-                aria-hidden="true"
-              >
-                check_circle
-              </span>
-              <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-                {feedbackUseful
-                  ? "Thanks for your feedback — glad this coaching helped."
-                  : "Thanks for the feedback — we’ll use it to improve our coaching."}
-              </span>
+          {fillerCounts.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {fillerCounts.map((item) => (
+                <span key={item.word} className="inline-flex items-center gap-2 h-8 px-3 rounded-full bg-card-2 font-label text-[13px] text-fg">
+                  <span className="line-through decoration-ember decoration-2">{item.word}</span>
+                  <span className="font-mono text-[11.5px] text-muted">×{item.count}</span>
+                </span>
+              ))}
             </div>
           ) : (
-            <>
-              <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-                {ratingError || "Was this AI feedback helpful?"}
-              </span>
-              <div
-                className={`flex items-center gap-gutter-sm transition-opacity duration-surface-enter ${
-                  ratingBusy ? "opacity-50" : "opacity-100"
-                }`}
-              >
-                <button
-                  type="button"
-                  disabled={ratingBusy}
-                  onClick={() => handleRate(true)}
-                  className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full border font-label text-label-md transition-colors duration-state-change bg-light-surface-secondary dark:bg-dark-surface-secondary border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface hover:opacity-80"
-                >
-                  <span
-                    className="material-symbols-outlined text-body-lg"
-                    aria-hidden="true"
-                  >
-                    thumb_up
-                  </span>
-                  <span>Helpful</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={ratingBusy}
-                  onClick={() => handleRate(false)}
-                  className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full border font-label text-label-md transition-colors duration-state-change bg-light-surface dark:bg-dark-surface border-light-outline dark:border-dark-outline text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface"
-                >
-                  <span
-                    className="material-symbols-outlined text-body-lg"
-                    aria-hidden="true"
-                  >
-                    thumb_down
-                  </span>
-                  <span>Not helpful</span>
-                </button>
-              </div>
-            </>
+            <p className="font-body text-[14px] text-muted">Clean answer. No filler words caught.</p>
           )}
-        </footer>
-      </section>
+          <p className="mt-auto font-body text-[13px] text-muted">
+            Tip: when you feel an &ldquo;um&rdquo; coming, pause instead. A short silence sounds confident.
+          </p>
+        </Card>
+      </Item>
+
+      {/* Coaching */}
+      <Item className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+        <ListCard title="What worked" items={evaluation.strengths || []} icon={Check} iconClass="bg-sage-soft text-sage dark:bg-sage/20 dark:text-[#7fc4a8]" delay={0.3} />
+        <ListCard title="Work on" items={evaluation.weaknesses || []} icon={Target} iconClass="bg-ember-soft text-ember-deep dark:bg-ember/15 dark:text-[#f0835e]" delay={0.4} />
+        <ListCard title="Say it better" items={evaluation.suggestions || []} icon={Lightbulb} iconClass="bg-sun/30 text-[#8a5a00] dark:bg-sun/15 dark:text-sun" delay={0.5} />
+      </Item>
+
+      {/* Transcript */}
+      <Item>
+        <Card className="p-6 sm:p-9 flex flex-col gap-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-serif text-[26px] leading-none text-fg">What you said</h2>
+            <span className="font-mono text-[11.5px] text-muted">Raw audio discarded after transcription</span>
+          </div>
+          <div className="rounded-2xl bg-card-2/60 p-5 border-l-2 border-ember">
+            <p className="font-body text-[13px] text-muted mb-2">&ldquo;{prompt}&rdquo;</p>
+            <p className="font-body text-[17px] leading-[1.75] text-fg max-w-prose">
+              {renderHighlightedTranscript(transcript, evaluation.fillerWords)}
+            </p>
+          </div>
+
+          <div className="pt-5 border-t border-line flex flex-wrap items-center justify-between gap-4">
+            <AnimatePresence mode="wait" initial={false}>
+              {feedbackUseful === true || feedbackUseful === false ? (
+                <motion.div key="done" role="status" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex items-center gap-2.5 font-body text-[14px] text-muted">
+                  <CheckCircle2 size={18} className="text-sage dark:text-[#7fc4a8]" />
+                  {feedbackUseful ? "Thanks. Glad it helped." : "Thanks. We'll use this to coach better."}
+                </motion.div>
+              ) : (
+                <motion.div key="ask" exit={{ opacity: 0 }} className="w-full flex flex-wrap items-center justify-between gap-4">
+                  <span className="inline-flex items-center gap-2 font-body text-[14px] text-muted">
+                    <Sparkles size={16} className="text-ember" />
+                    {ratingError || "Was this feedback useful?"}
+                  </span>
+                  <div className={`flex items-center gap-2 transition-opacity ${ratingBusy ? "opacity-50" : ""}`}>
+                    <button type="button" disabled={ratingBusy} onClick={() => handleRate(true)} className={btn.ghost}>
+                      <ThumbsUp size={15} />
+                      Useful
+                    </button>
+                    <button type="button" disabled={ratingBusy} onClick={() => handleRate(false)} className={btn.quiet}>
+                      <ThumbsDown size={15} />
+                      Not really
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </Card>
+      </Item>
+
+      <Item className="flex justify-center pb-6">
+        <button type="button" onClick={onPracticeAgain} className={btn.ember}>
+          <RotateCcw size={17} />
+          Try this level again
+        </button>
+      </Item>
     </AppShell>
   );
 }

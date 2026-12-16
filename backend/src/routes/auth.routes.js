@@ -5,6 +5,7 @@ import { createRateLimiter } from "../middleware/rateLimiter.middleware.js";
 const router = express.Router();
 
 const authLimiter = createRateLimiter({
+  name: "auth",
   windowMs: 15 * 60 * 1000,
   max: 25,
   keyGenerator: (req) => req.ip || "unknown",

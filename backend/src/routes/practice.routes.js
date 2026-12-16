@@ -13,6 +13,7 @@ import upload from "../middleware/upload.middleware.js";
 const router = express.Router();
 
 const practiceSubmitLimiter = createRateLimiter({
+  name: "practice-submit",
   windowMs: 15 * 60 * 1000,
   max: 15,
   message: "Too many practice submissions. Please wait a few minutes and try again.",
