@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
+import { motion } from "motion/react";
+import { Mic } from "lucide-react";
 import { useAuth } from "../context/useAuth";
 import { getDashboardStats } from "../services/dashboard.service";
 import { getPracticeHistory } from "../services/practice.service";
 import AppShell from "../components/AppShell.jsx";
+import Mascot from "../components/brand/Mascot";
+import { MASCOT_NAME } from "../components/brand/mascotName";
+import { Card, CountUp, Item, Note, PageHead, Skeleton } from "../components/app/ui";
+import { btn } from "../components/app/styles";
+import { EASE } from "../components/landing/ease";
 
 const formatShortDate = (iso) => {
   try {
@@ -38,149 +45,98 @@ const buildSmoothPath = (pts) => {
   return d;
 };
 
-function MetricLineChart({
-  title,
-  icon,
-  iconClass = "text-accent",
-  strokeColor,
-  series,
-  yTicks,
-  maxY,
-  unit = "",
-}) {
+function ChartCard({ title, value, children, className = "" }) {
+  return (
+    <Card className={`p-5 sm:p-6 flex flex-col gap-4 ${className}`}>
+      <header className="flex items-baseline justify-between gap-3">
+        <h2 className="font-serif text-[24px] leading-none text-fg">{title}</h2>
+        {value !== undefined && <span className="font-mono text-[13px] text-muted tabular-nums">{value}</span>}
+      </header>
+      {children}
+    </Card>
+  );
+}
+
+function MetricLineChart({ title, toneClass, series, yTicks, maxY, unit = "" }) {
   const width = 420;
   const height = 185;
   const pad = { top: 14, right: 16, bottom: 28, left: 36 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
-
   const effectiveMax = Math.max(maxY, 1);
 
   const coords = series.map((pt, idx) => {
-    const x =
-      series.length === 1
-        ? pad.left + plotW / 2
-        : pad.left + (idx / (series.length - 1)) * plotW;
+    const x = series.length === 1 ? pad.left + plotW / 2 : pad.left + (idx / (series.length - 1)) * plotW;
     const clamped = Math.max(0, Math.min(effectiveMax, pt.value));
     const y = pad.top + plotH - (clamped / effectiveMax) * plotH;
     return { x, y, label: pt.label, value: pt.value };
   });
 
   const linePath = buildSmoothPath(coords);
+  const areaPath =
+    coords.length > 1
+      ? `${linePath} L ${coords[coords.length - 1].x} ${pad.top + plotH} L ${coords[0].x} ${pad.top + plotH} Z`
+      : "";
+  const last = series.length ? `${series[series.length - 1].value}${unit}` : undefined;
 
   return (
-    <article className="bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
-      <header className="flex items-center justify-between gap-gutter-sm">
-        <div className="flex items-center gap-gutter-xs">
-          {icon && (
-            <span
-              className={`material-symbols-outlined text-title-md ${iconClass}`}
-              aria-hidden="true"
-            >
-              {icon}
-            </span>
-          )}
-          <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-            {title}
-          </h2>
-        </div>
-        {series.length > 0 && (
-          <span className="font-mono text-mono-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums">
-            {series[series.length - 1].value}
-            {unit}
-          </span>
+    <ChartCard title={title} value={last}>
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title} className={`w-full h-auto overflow-visible ${toneClass}`}>
+        {yTicks.map((tick) => {
+          const y = pad.top + plotH - (tick / effectiveMax) * plotH;
+          return (
+            <g key={tick}>
+              <line x1={pad.left} y1={y} x2={width - pad.right} y2={y} className="stroke-line" strokeWidth="1" />
+              <text x={pad.left - 8} y={y + 4} textAnchor="end" className="fill-muted font-mono text-[10px]">
+                {tick}
+              </text>
+            </g>
+          );
+        })}
+
+        {coords.map((pt, idx) => {
+          const showLabel = coords.length <= 6 || idx === 0 || idx === coords.length - 1 || idx % Math.ceil(coords.length / 4) === 0;
+          return showLabel ? (
+            <text key={idx} x={pt.x} y={height - 6} textAnchor="middle" className="fill-muted font-mono text-[10px]">
+              {pt.label}
+            </text>
+          ) : null;
+        })}
+
+        {areaPath && (
+          <motion.path d={areaPath} fill="currentColor" initial={{ opacity: 0 }} animate={{ opacity: 0.06 }} transition={{ duration: 0.8, delay: 1.1 }} />
         )}
-      </header>
-
-      <div className="w-full">
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          role="img"
-          aria-label={title}
-          className="w-full h-auto overflow-visible"
-        >
-          {/* Horizontal grid lines */}
-          {yTicks.map((tick) => {
-            const y = pad.top + plotH - (tick / effectiveMax) * plotH;
-            return (
-              <g key={tick}>
-                <line
-                  x1={pad.left}
-                  y1={y}
-                  x2={width - pad.right}
-                  y2={y}
-                  className="stroke-light-outline dark:stroke-dark-outline"
-                  strokeDasharray="3 3"
-                  strokeWidth="1"
-                />
-                <text
-                  x={pad.left - 8}
-                  y={y + 4}
-                  textAnchor="end"
-                  className="fill-light-on-surface-secondary dark:fill-dark-on-surface-secondary font-mono text-[10px]"
-                >
-                  {tick}
-                </text>
-              </g>
-            );
-          })}
-
-          {/* Vertical grid lines + X labels */}
-          {coords.map((pt, idx) => {
-            const showLabel =
-              coords.length <= 6 ||
-              idx === 0 ||
-              idx === coords.length - 1 ||
-              idx % Math.ceil(coords.length / 4) === 0;
-            return (
-              <g key={idx}>
-                <line
-                  x1={pt.x}
-                  y1={pad.top}
-                  x2={pt.x}
-                  y2={pad.top + plotH}
-                  className="stroke-light-outline/60 dark:stroke-dark-outline/60"
-                  strokeDasharray="3 3"
-                  strokeWidth="1"
-                />
-                {showLabel && (
-                  <text
-                    x={pt.x}
-                    y={height - 6}
-                    textAnchor="middle"
-                    className="fill-light-on-surface-secondary dark:fill-dark-on-surface-secondary font-mono text-[10px]"
-                  >
-                    {pt.label}
-                  </text>
-                )}
-              </g>
-            );
-          })}
-
-          {linePath && (
-            <path
-              d={linePath}
-              fill="none"
-              stroke={strokeColor}
-              strokeWidth="2.5"
-              strokeLinecap="round"
-            />
-          )}
-
-          {coords.map((pt, idx) => (
-            <circle
-              key={idx}
-              cx={pt.x}
-              cy={pt.y}
-              r="3.5"
-              fill={strokeColor}
-            >
-              <title>{`${pt.label}: ${pt.value}${unit}`}</title>
-            </circle>
-          ))}
-        </svg>
-      </div>
-    </article>
+        {linePath && (
+          <motion.path
+            d={linePath}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            initial={{ pathLength: 0 }}
+            animate={{ pathLength: 1 }}
+            transition={{ duration: 1.3, ease: EASE }}
+          />
+        )}
+        {coords.map((pt, idx) => (
+          <motion.circle
+            key={idx}
+            cx={pt.x}
+            cy={pt.y}
+            r="4"
+            fill="currentColor"
+            className="stroke-card"
+            strokeWidth="2"
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ delay: 0.4 + idx * 0.06 }}
+            style={{ transformOrigin: `${pt.x}px ${pt.y}px`, transformBox: "view-box" }}
+          >
+            <title>{`${pt.label}: ${pt.value}${unit}`}</title>
+          </motion.circle>
+        ))}
+      </svg>
+    </ChartCard>
   );
 }
 
@@ -193,93 +149,53 @@ function PracticeMinutesBarChart({ daySeries }) {
 
   const rawMax = Math.max(...daySeries.map((d) => d.minutes), 2);
   const maxY = Math.max(4, Math.ceil(rawMax / 2) * 2);
-  const ticks = [0, maxY / 4, maxY / 2, (maxY * 3) / 4, maxY].map((v) =>
-    Number(v.toFixed(1).replace(/\.0$/, ""))
-  );
-
-  const barWidth = Math.min(20, Math.max(8, plotW / Math.max(daySeries.length * 2, 1)));
+  const ticks = [0, maxY / 4, maxY / 2, (maxY * 3) / 4, maxY].map((v) => Number(v.toFixed(1).replace(/\.0$/, "")));
+  const barWidth = Math.min(22, Math.max(8, plotW / Math.max(daySeries.length * 2, 1)));
 
   return (
-    <article className="bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline rounded-xl p-gutter-lg flex flex-col gap-gutter-sm">
-      <header className="flex items-center justify-between gap-gutter-sm">
-        <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-          Practice Minutes
-        </h2>
-        <span className="font-mono text-mono-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums">
-          By session day
-        </span>
-      </header>
+    <ChartCard title="Minutes spoken" value="by day">
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Minutes spoken by day" className="w-full h-auto overflow-visible">
+        {ticks.map((tick) => {
+          const y = pad.top + plotH - (tick / maxY) * plotH;
+          return (
+            <g key={tick}>
+              <line x1={pad.left} y1={y} x2={width - pad.right} y2={y} className="stroke-line" strokeWidth="1" />
+              <text x={pad.left - 8} y={y + 4} textAnchor="end" className="fill-muted font-mono text-[10px]">
+                {tick}m
+              </text>
+            </g>
+          );
+        })}
 
-      <div className="w-full">
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          role="img"
-          aria-label="Practice Minutes"
-          className="w-full h-auto overflow-visible"
-        >
-          {ticks.map((tick) => {
-            const y = pad.top + plotH - (tick / maxY) * plotH;
-            return (
-              <g key={tick}>
-                <line
-                  x1={pad.left}
-                  y1={y}
-                  x2={width - pad.right}
-                  y2={y}
-                  className="stroke-light-outline dark:stroke-dark-outline"
-                  strokeDasharray="3 3"
-                  strokeWidth="1"
-                />
-                <text
-                  x={pad.left - 8}
-                  y={y + 4}
-                  textAnchor="end"
-                  className="fill-light-on-surface-secondary dark:fill-dark-on-surface-secondary font-mono text-[10px]"
-                >
-                  {tick}m
+        {daySeries.map((d, idx) => {
+          const slotW = plotW / Math.max(daySeries.length, 1);
+          const cx = pad.left + slotW * idx + slotW / 2;
+          const barH = Math.max(4, (d.minutes / maxY) * plotH);
+          const y = pad.top + plotH - barH;
+          const showLabel = daySeries.length <= 7 || idx === 0 || idx === daySeries.length - 1 || idx % Math.ceil(daySeries.length / 5) === 0;
+          return (
+            <g key={d.label}>
+              <motion.rect
+                x={cx - barWidth / 2}
+                width={barWidth}
+                rx="5"
+                className="fill-ember"
+                initial={{ y: pad.top + plotH, height: 0 }}
+                animate={{ y, height: barH }}
+                transition={{ duration: 0.9, ease: EASE, delay: idx * 0.05 }}
+              >
+                <title>{`${d.label}: ${d.minutes.toFixed(1)} min`}</title>
+              </motion.rect>
+              {showLabel && (
+                <text x={cx} y={height - 6} textAnchor="middle" className="fill-muted font-mono text-[10px]">
+                  {d.label}
                 </text>
-              </g>
-            );
-          })}
-
-          {daySeries.map((d, idx) => {
-            const slotW = plotW / Math.max(daySeries.length, 1);
-            const cx = pad.left + slotW * idx + slotW / 2;
-            const barH = Math.max(4, (d.minutes / maxY) * plotH);
-            const y = pad.top + plotH - barH;
-            const showLabel =
-              daySeries.length <= 7 ||
-              idx === 0 ||
-              idx === daySeries.length - 1 ||
-              idx % Math.ceil(daySeries.length / 5) === 0;
-            return (
-              <g key={d.label}>
-                <rect
-                  x={cx - barWidth / 2}
-                  y={y}
-                  width={barWidth}
-                  height={barH}
-                  rx="4"
-                  fill="#38BDF8"
-                >
-                  <title>{`${d.label}: ${d.minutes.toFixed(1)} min`}</title>
-                </rect>
-                {showLabel && (
-                  <text
-                    x={cx}
-                    y={height - 6}
-                    textAnchor="middle"
-                    className="fill-light-on-surface-secondary dark:fill-dark-on-surface-secondary font-mono text-[10px]"
-                  >
-                    {d.label}
-                  </text>
-                )}
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-    </article>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+    </ChartCard>
   );
 }
 
@@ -407,191 +323,121 @@ export default function Progress({ onNavigate, onStartPractice }) {
     };
   }, [sessions]);
 
+
+  const tiles = [
+    { label: "Answers given", value: loading ? null : stats?.totalSessions ?? sessions.length },
+    { label: "Time spoken", text: loading ? null : formatTotalDuration(analytics.totalDurationSec) },
+    { label: "Average pace", value: loading || !analytics.avgWpm ? null : analytics.avgWpm, suffix: "wpm" },
+  ];
+
   return (
     <AppShell
       activePage="progress"
       onNavigate={onNavigate}
       user={user}
       onLogout={logout}
-      headerLeft={
-        <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-          Analytics · Real Speaking History
-        </span>
-      }
+      headerLeft={<span>Progress</span>}
     >
-      <div>
-        <h1 className="font-headline text-headline-lg-mobile sm:text-headline-md text-light-on-surface dark:text-dark-on-surface mb-gutter-xs">
-          Progress Dashboard
-        </h1>
-        <p className="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-          Real speaking duration, pace, score progression, and filler-word
-          trends computed from your saved practice sessions.
-        </p>
-      </div>
+      <PageHead
+        eyebrow="Your progress"
+        title={<>Every answer <em className="text-ember">counts.</em></>}
+        sub="Real numbers from your saved practice: how long you spoke, how fast, how your scores move and which filler words keep coming back."
+      />
 
-      {error && (
-        <div
-          role="alert"
-          className="p-gutter-md rounded-lg bg-light-surface dark:bg-dark-surface border border-error flex items-center gap-gutter-sm"
-        >
-          <span
-            className="material-symbols-outlined text-title-md text-error shrink-0"
-            aria-hidden="true"
-          >
-            error
-          </span>
-          <p className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
-            {error}
-          </p>
-        </div>
-      )}
+      {error && <Note>{error}</Note>}
 
-      {/* Top 3 Real Summary Cards */}
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md items-stretch">
-        <article className="h-full bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md border border-light-outline dark:border-dark-outline rounded-xl p-gutter-lg flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-            Questions Completed
-          </span>
-          <span className="font-mono text-mono-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">
-            {loading ? "—" : stats?.totalSessions ?? sessions.length}
-          </span>
-        </article>
-        <article className="h-full bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md border border-light-outline dark:border-dark-outline rounded-xl p-gutter-lg flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-            Total Speaking Duration
-          </span>
-          <span className="font-mono text-mono-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">
-            {loading ? "—" : formatTotalDuration(analytics.totalDurationSec)}
-          </span>
-        </article>
-        <article className="h-full bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md border border-light-outline dark:border-dark-outline rounded-xl p-gutter-lg flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-            Average Speaking Pace
-          </span>
-          <span className="font-mono text-mono-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">
-            {loading
-              ? "—"
-              : analytics.avgWpm > 0
-              ? `${analytics.avgWpm} WPM`
-              : "—"}
-          </span>
-        </article>
-      </section>
+      <Item className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+        {tiles.map((t) => (
+          <Card key={t.label} className="p-5 flex flex-col justify-between gap-6">
+            <span className="font-label text-[13px] text-muted">{t.label}</span>
+            <p className="font-serif text-[44px] leading-none text-fg tabular-nums">
+              {loading ? (
+                <Skeleton className="h-10 w-20" />
+              ) : t.text ? (
+                t.text
+              ) : t.value === null || t.value === undefined ? (
+                "–"
+              ) : (
+                <>
+                  <CountUp value={t.value} />
+                  {t.suffix && <span className="font-mono text-[13px] text-muted ml-1.5">{t.suffix}</span>}
+                </>
+              )}
+            </p>
+          </Card>
+        ))}
+      </Item>
 
       {loading ? (
-        <div className="bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline rounded-xl p-gutter-xl text-center font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-          Loading your charts...
-        </div>
+        <Item className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <Skeleton className="h-64 w-full rounded-[24px]" />
+          <Skeleton className="h-64 w-full rounded-[24px]" />
+        </Item>
       ) : sessions.length === 0 ? (
-        <div className="bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline rounded-xl p-gutter-xl text-center flex flex-col items-center gap-gutter-md">
-          <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-            Complete your first session to unlock charts
-          </h2>
-          <p className="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary max-w-md">
-            As soon as you finish speaking drills, this dashboard charts your
-            real practice minutes, speaking pace, score trends, and filler
-            words.
-          </p>
-          <button
-            type="button"
-            onClick={() => onStartPractice("easy")}
-            className="inline-flex items-center gap-gutter-sm px-gutter-xl py-gutter-sm rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90"
-          >
-            <span
-              className="material-symbols-outlined text-title-md"
-              aria-hidden="true"
-            >
-              mic
-            </span>
-            <span>Start Speaking Practice</span>
-          </button>
-        </div>
+        <Item>
+          <Card className="p-10 text-center flex flex-col items-center gap-4">
+            <Mascot mood="sleepy" size={100} />
+            <h2 className="font-serif text-[32px] leading-tight text-fg">Charts wake up after your first answer.</h2>
+            <p className="font-body text-[15px] text-muted max-w-md">
+              Finish one drill and {MASCOT_NAME} starts tracking your minutes, pace, scores and filler words here.
+            </p>
+            <button type="button" onClick={() => onStartPractice("easy")} className={btn.ember}>
+              <Mic size={17} />
+              Start your first drill
+            </button>
+          </Card>
+        </Item>
       ) : (
         <>
-          {/* Row 1: Practice Minutes + Words Per Minute */}
-          <section className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
+          <Item className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <PracticeMinutesBarChart daySeries={analytics.daySeries} />
             <MetricLineChart
-              title="Words Per Minute"
-              strokeColor="#38BDF8"
+              title="Pace"
+              toneClass="text-fg"
               series={analytics.wpmSeries}
-              yTicks={[
-                0,
-                analytics.wpmMaxRounded * 0.25,
-                analytics.wpmMaxRounded * 0.5,
-                analytics.wpmMaxRounded * 0.75,
-                analytics.wpmMaxRounded,
-              ]}
+              yTicks={[0, analytics.wpmMaxRounded * 0.25, analytics.wpmMaxRounded * 0.5, analytics.wpmMaxRounded * 0.75, analytics.wpmMaxRounded]}
               maxY={analytics.wpmMaxRounded}
-              unit=" WPM"
+              unit=" wpm"
             />
-          </section>
+          </Item>
 
-          {/* Row 2: Overall Score + Clarity Score + Filler Words */}
-          <section className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
+          <Item className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <MetricLineChart title="Score" toneClass="text-ember" series={analytics.scoreSeries} yTicks={[0, 25, 50, 75, 100]} maxY={100} />
+            <MetricLineChart title="Clarity" toneClass="text-sage dark:text-[#7fc4a8]" series={analytics.claritySeries} yTicks={[0, 25, 50, 75, 100]} maxY={100} />
             <MetricLineChart
-              title="Overall Score"
-              icon="star"
-              iconClass="text-warning"
-              strokeColor="#EAB308"
-              series={analytics.scoreSeries}
-              yTicks={[0, 25, 50, 75, 100]}
-              maxY={100}
-              unit="/100"
-            />
-            <MetricLineChart
-              title="Clarity Score"
-              icon="speed"
-              iconClass="text-success"
-              strokeColor="#22C55E"
-              series={analytics.claritySeries}
-              yTicks={[0, 25, 50, 75, 100]}
-              maxY={100}
-              unit="/100"
-            />
-            <MetricLineChart
-              title="Filler Words"
-              icon="error_outline"
-              iconClass="text-warning"
-              strokeColor="#F97316"
+              title="Fillers"
+              toneClass="text-[#b8860b] dark:text-sun"
               series={analytics.fillerSeries}
-              yTicks={[
-                0,
-                Math.round(analytics.fillerMax * 0.3),
-                Math.round(analytics.fillerMax * 0.6),
-                analytics.fillerMax,
-              ]}
+              yTicks={[0, Math.round(analytics.fillerMax * 0.3), Math.round(analytics.fillerMax * 0.6), analytics.fillerMax]}
               maxY={analytics.fillerMax}
             />
-          </section>
+          </Item>
 
-          {/* Top Filler Words Real Summary */}
-          <section className="bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
-            <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-              Recurring Filler Words
-            </h2>
-            {analytics.topFillers.length === 0 ? (
-              <p className="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-                No repeated filler words recorded across your recent sessions.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
-                {analytics.topFillers.map(([word, count]) => (
-                  <div
-                    key={word}
-                    className="p-gutter-md rounded-lg bg-light-surface-secondary dark:bg-dark-surface-secondary border border-light-outline dark:border-dark-outline flex items-center justify-between"
-                  >
-                    <span className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
-                      “{word}”
-                    </span>
-                    <span className="font-mono text-mono-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums">
-                      {count} {count === 1 ? "session" : "sessions"}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+          <Item>
+            <Card className="p-6 sm:p-7 flex flex-col gap-5">
+              <h2 className="font-serif text-[26px] leading-none text-fg">Words that keep sneaking in</h2>
+              {analytics.topFillers.length === 0 ? (
+                <p className="font-body text-[14px] text-muted">No repeat filler words across your recent answers. Nice.</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {analytics.topFillers.map(([word, count], i) => (
+                    <motion.div
+                      key={word}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.2 + i * 0.07 }}
+                      className="rounded-2xl bg-card-2/70 p-4 flex flex-col gap-3"
+                    >
+                      <span className="font-serif text-[28px] leading-none text-fg line-through decoration-ember decoration-2">{word}</span>
+                      <span className="font-mono text-[11.5px] text-muted tabular-nums">
+                        {count} {count === 1 ? "answer" : "answers"}
+                      </span>
+                    </motion.div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </Item>
         </>
       )}
     </AppShell>

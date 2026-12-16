@@ -3,6 +3,7 @@ import { getRandomPromptByDifficulty } from "../data/practicePrompts.js";
 import { transcribeAudio } from "./speechToText/speechToText.service.js";
 import { evaluateTranscript } from "./aiEvaluation/aiEvaluation.service.js";
 import PracticeSession from "../models/PracticeSession.js";
+import User from "../models/User.js";
 import ModelUsageLog from "../models/ModelUsageLog.js";
 import ApiError from "../utils/ApiError.js";
 import { computeSpeechMetrics } from "../utils/speechMetrics.js";
@@ -89,7 +90,18 @@ export const processPracticeSubmission = async ({
     user.longestStreak = streakUpdate.longestStreak;
     user.lastPracticeDayKey = streakUpdate.lastPracticeDayKey;
     user.totalCompletedSessions = (Number(user.totalCompletedSessions) || 0) + 1;
-    await user.save();
+    // $inc keeps the counter right even when two answers finish at the same moment.
+    await User.updateOne(
+      { _id: userId },
+      {
+        $set: {
+          currentStreak: streakUpdate.currentStreak,
+          longestStreak: streakUpdate.longestStreak,
+          lastPracticeDayKey: streakUpdate.lastPracticeDayKey,
+        },
+        $inc: { totalCompletedSessions: 1 },
+      }
+    );
 
     await recordUsageLogs(
       usageEntries.map((entry) => ({ ...entry, sessionId: session._id }))
@@ -113,7 +125,7 @@ export const getPracticeHistory = async (userId, { page = 1, limit = 20 } = {}) 
   const [sessions, total] = await Promise.all([
     PracticeSession.find({ userId })
       .select(
-        "difficulty prompt evaluation.overallScore evaluation.clarity evaluation.fillerWordCount evaluation.fillerWords evaluation.summary speechMetrics.wordsPerMinute speechMetrics.spokenDurationSeconds durationSeconds feedbackUseful createdAt"
+        "difficulty prompt evaluation.overallScore evaluation.clarity evaluation.fillerWordCount evaluation.fillerWords evaluation.suggestions evaluation.summary speechMetrics.wordsPerMinute speechMetrics.spokenDurationSeconds durationSeconds feedbackUseful createdAt"
       )
       .sort({ createdAt: -1 })
       .skip(skip)

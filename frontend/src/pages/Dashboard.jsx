@@ -1,14 +1,38 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Download, Lock, Mic, ShieldCheck, Trash2 } from "lucide-react";
 import { useAuth } from "../context/useAuth";
 import { getDashboardStats } from "../services/dashboard.service";
-import {
-  getPracticeHistory,
-  getPracticeSession,
-} from "../services/practice.service";
+import { getPracticeHistory, getPracticeSession } from "../services/practice.service";
 import { deleteMyAccount, exportMyData } from "../services/user.service";
 import AppShell from "../components/AppShell.jsx";
+import Mascot from "../components/brand/Mascot";
+import { MASCOT_NAME } from "../components/brand/mascotName";
+import { Bubble, Card, Item, Note, PageHead, Skeleton } from "../components/app/ui";
+import { btn, scoreTone } from "../components/app/styles";
+import { milestones, scoreTrend, skillSnapshot, thisWeek, todaysFocus } from "../components/dashboard/insights";
+import {
+  FocusCard,
+  GettingStarted,
+  GoalRing,
+  Milestones,
+  PhraseBank,
+  ScoreTrend,
+  SkillSnapshot,
+  WeekStrip,
+} from "../components/dashboard/Widgets";
+import { clearUserValues, GUIDE_READ_KEY, readUserValue, writeUserValue } from "../utils/userStore";
 
-const PAGE_LIMIT = 5;
+// One request for the last 30 answers feeds every insight and the recent list.
+const HISTORY_SIZE = 30;
+const PAGE_SIZE = 5;
+
+const LEVELS = [
+  { key: "easy", name: "Easy", note: "Warm-ups about you and your day" },
+  { key: "medium", name: "Medium", note: "The interview questions everyone asks" },
+  { key: "hard", name: "Hard", note: "Tougher questions with pressure" },
+  { key: "roleplay", name: "Roleplay", note: "Real scenes: HR talk, client call" },
+];
 
 const getGreeting = () => {
   const hour = new Date().getHours();
@@ -20,11 +44,7 @@ const getGreeting = () => {
 const formatDate = (iso) => {
   if (!iso) return "";
   try {
-    return new Date(iso).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
+    return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
   } catch {
     return "";
   }
@@ -38,92 +58,100 @@ const formatDuration = (seconds) => {
   return mins > 0 ? `${mins}m ${rem}s` : `${rem}s`;
 };
 
-const getScoreBadgeClass = (score) => {
-  if (score >= 75) return "bg-success text-on-success";
-  if (score >= 50) return "bg-info text-on-info";
-  return "bg-warning text-on-warning";
+const guideRead = () => {
+  try {
+    return localStorage.getItem(GUIDE_READ_KEY) === "1";
+  } catch {
+    return false;
+  }
 };
 
-export default function Dashboard({
-  onNavigate,
-  onStartPractice,
-  onViewSession,
-}) {
+function mascotLine({ loading, totalSessions, remainingToday, streak, latestScore, goalMet }) {
+  if (loading) return { mood: "thinking", text: "Getting your day ready…" };
+  if (remainingToday <= 0) return { mood: "sleepy", text: "That's every drill for today. Rest your voice, see you tomorrow." };
+  if (totalSessions === 0) return { mood: "wave", text: `Hi, I'm ${MASCOT_NAME}. Let's do your very first answer. Just two minutes.` };
+  if (goalMet) return { mood: "happy", text: "Daily goal done. One more is a bonus." };
+  if (streak >= 2) return { mood: "happy", text: `Day ${streak} in a row. Keep the spark alive.` };
+  if (typeof latestScore === "number" && latestScore < 60) return { mood: "cheer", text: "Last one was a warm-up. This one will be better." };
+  return { mood: "wave", text: "One question, out loud. Ready when you are." };
+}
+
+export default function Dashboard({ onNavigate, onStartPractice, onViewSession }) {
   const { user, logout } = useAuth();
   const [stats, setStats] = useState(null);
   const [sessions, setSessions] = useState([]);
-  const [pagination, setPagination] = useState({
-    page: 1,
-    totalPages: 1,
-    total: 0,
-  });
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [historyLoading, setHistoryLoading] = useState(false);
   const [openingId, setOpeningId] = useState(null);
   const [exporting, setExporting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
-
-  const loadHistoryPage = useCallback(async (page) => {
-    setHistoryLoading(true);
-    try {
-      const res = await getPracticeHistory(page, PAGE_LIMIT);
-      setSessions(res.sessions || []);
-      setPagination(res.pagination || { page, totalPages: 1, total: 0 });
-    } catch (err) {
-      setError(
-        err?.response?.data?.message || "Couldn't load practice history."
-      );
-    } finally {
-      setHistoryLoading(false);
-    }
-  }, []);
+  const [goal, setGoal] = useState(() => readUserValue(user, "goal", 1));
+  const [hideStart, setHideStart] = useState(() => readUserValue(user, "hide_start", false));
 
   useEffect(() => {
     let active = true;
-    const loadInitial = async () => {
+    const load = async () => {
       setLoading(true);
       setError("");
       try {
-        const [statsRes, historyRes] = await Promise.all([
-          getDashboardStats(),
-          getPracticeHistory(1, PAGE_LIMIT),
-        ]);
+        const [statsRes, historyRes] = await Promise.all([getDashboardStats(), getPracticeHistory(1, HISTORY_SIZE)]);
         if (!active) return;
         setStats(statsRes.stats || null);
-        setSessions(historyRes.sessions || []);
-        setPagination(
-          historyRes.pagination || { page: 1, totalPages: 1, total: 0 }
-        );
+        setSessions(Array.isArray(historyRes.sessions) ? historyRes.sessions : []);
       } catch (err) {
         if (!active) return;
-        setError(
-          err?.response?.data?.message ||
-            "Couldn't load your speaking dashboard right now."
-        );
+        setError(err?.response?.data?.message || "Couldn't load your speaking dashboard right now.");
       } finally {
         if (active) setLoading(false);
       }
     };
-    loadInitial();
+    load();
     return () => {
       active = false;
     };
   }, []);
+
+  const insights = useMemo(() => {
+    const snapshot = skillSnapshot(sessions);
+    return { snapshot, focus: todaysFocus(snapshot), trend: scoreTrend(sessions), week: thisWeek(sessions) };
+  }, [sessions]);
+
+  // Prefer suggestions from history if the API includes them; otherwise use those saved from opened results.
+  const phrases = useMemo(() => {
+    const fromHistory = [];
+    const seen = new Set();
+    for (const s of sessions) {
+      for (const t of s.evaluation?.suggestions || []) {
+        const text = String(t || "").trim();
+        if (text && !seen.has(text)) {
+          seen.add(text);
+          fromHistory.push({ text });
+        }
+      }
+    }
+    return fromHistory.length ? fromHistory.slice(0, 40) : readUserValue(user, "phrases", []);
+  }, [sessions, user]);
+
+  const handleGoal = (g) => {
+    setGoal(g);
+    writeUserValue(user, "goal", g);
+  };
+
+  const handleHideStart = () => {
+    setHideStart(true);
+    writeUserValue(user, "hide_start", true);
+  };
 
   const handleOpenSession = async (sessionId) => {
     setError("");
     setOpeningId(sessionId);
     try {
       const res = await getPracticeSession(sessionId);
-      if (res.session) {
-        onViewSession(res.session);
-      }
+      if (res.session) onViewSession(res.session);
     } catch (err) {
-      setError(
-        err?.response?.data?.message || "Could not open session details."
-      );
+      setError(err?.response?.data?.message || "Could not open session details.");
     } finally {
       setOpeningId(null);
     }
@@ -146,311 +174,335 @@ export default function Dashboard({
     setDeleting(true);
     try {
       await deleteMyAccount();
+      clearUserValues(user);
       logout();
     } catch (err) {
-      setError(
-        err?.response?.data?.message || "Could not delete your account."
-      );
+      setError(err?.response?.data?.message || "Could not delete your account.");
       setDeleting(false);
       setConfirmDelete(false);
     }
   };
 
-  const firstName = user?.name?.trim()?.split(/\s+/)[0] || "Learner";
+  const firstName = user?.name?.trim()?.split(/\s+/)[0] || "there";
   const dailyLimit = stats?.dailyLimit ?? 10;
   const remainingToday = stats?.remainingToday ?? dailyLimit;
   const todaySessions = stats?.todaySessions ?? 0;
   const totalSessions = stats?.totalSessions ?? 0;
-  const avgScore =
-    stats?.averageScore !== null && stats?.averageScore !== undefined
-      ? `${stats.averageScore} / 100`
-      : "—";
+  const streak = stats?.currentStreak ?? 0;
+  const longestStreak = stats?.longestStreak ?? 0;
+  const unlocked = stats?.unlockedLevels || ["easy"];
+  const nextUnlock = stats?.nextUnlock || null;
   const latestScore = stats?.latestSession?.evaluation?.overallScore;
+  const limitReached = !loading && remainingToday <= 0;
+  const goalMet = !loading && todaySessions >= goal;
+  const bestLevel = unlocked[unlocked.length - 1] || "easy";
+  const line = mascotLine({ loading, totalSessions, remainingToday, streak, latestScore, goalMet });
+  const today = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
+
+  const totalPages = Math.max(1, Math.ceil(sessions.length / PAGE_SIZE));
+  const pageItems = sessions.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const startSteps = [
+    { key: "first", label: "Give your first answer", done: totalSessions >= 1, action: "practice" },
+    { key: "guide", label: "Read the 2-minute speaking guide", done: guideRead(), action: "guides" },
+    { key: "streak", label: "Practice 3 days in a row", done: longestStreak >= 3, action: "practice" },
+    { key: "medium", label: "Unlock the Medium level", done: unlocked.includes("medium"), action: "practice" },
+  ];
+  const showStart = !loading && !hideStart && startSteps.some((s) => !s.done);
+  const badges = milestones({ totalSessions, longestStreak, unlocked, sessions });
 
   return (
     <AppShell activePage="dashboard" onNavigate={onNavigate} user={user} onLogout={logout}>
-      {error && (
-        <div
-          role="alert"
-          className="p-gutter-md rounded-lg bg-light-surface dark:bg-dark-surface border border-error flex items-center gap-gutter-sm"
-        >
-          <span
-            className="material-symbols-outlined text-title-md text-error shrink-0"
-            aria-hidden="true"
-          >
-            error
-          </span>
-          <p className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
-            {error}
-          </p>
-        </div>
+      {error && <Note>{error}</Note>}
+
+      <PageHead
+        eyebrow={today}
+        title={`${getGreeting()}, ${firstName}.`}
+        right={<GoalRing done={todaySessions} goal={goal} onChange={handleGoal} loading={loading} />}
+      />
+
+      {showStart && (
+        <Item>
+          <GettingStarted
+            steps={startSteps}
+            onDismiss={handleHideStart}
+            onAction={(a) => (a === "guides" ? onNavigate("guides") : onStartPractice("easy"))}
+          />
+        </Item>
       )}
 
-      {/* Greeting Header */}
-      <section className="flex flex-wrap items-end justify-between gap-gutter-md">
-        <div>
-          <h1 className="font-headline text-headline-lg-mobile sm:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-            {getGreeting()}, {firstName}.
-          </h1>
-          <p className="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-            {user?.email ? `${user.email} · ` : ""}Ready for your daily
-            speaking drill?
-          </p>
-        </div>
-        {latestScore !== undefined && latestScore !== null && (
-          <span className="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline font-label text-label-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
-            Latest Score: {latestScore} / 100
-          </span>
-        )}
-      </section>
-
-      {/* Featured Forest Green Bento Hero Card */}
-      <article className="bg-light-primary dark:bg-dark-surface border border-light-primary dark:border-dark-outline rounded-xl p-gutter-lg sm:p-gutter-xl flex flex-col md:flex-row md:items-center justify-between gap-gutter-lg shadow-sm">
-        <div className="flex flex-col gap-gutter-sm max-w-xl">
-          <div className="flex flex-wrap items-center gap-gutter-sm">
-            <span className="font-label text-label-md text-accent uppercase tracking-wider">
-              Today&apos;s Practice
-            </span>
-            <span className="px-gutter-md py-gutter-xs rounded-full bg-light-on-primary/10 dark:bg-dark-surface-secondary font-label text-label-md text-light-on-primary dark:text-dark-on-surface tabular-nums">
-              {loading ? "Loading..." : `${remainingToday} of ${dailyLimit} left today`}
-            </span>
-          </div>
-          <h2 className="font-headline text-headline-md text-light-on-primary dark:text-dark-on-surface">
-            Daily Speaking Practice
-          </h2>
-          <p className="font-body text-body-md text-light-on-primary/80 dark:text-dark-on-surface-secondary">
-            Answer one interview prompt in 1–2 minutes and receive instant
-            clarity, grammar, vocabulary, and filler-word coaching.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => onStartPractice("easy")}
-          disabled={!loading && remainingToday <= 0}
-          className={`inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-md rounded-full bg-accent text-on-accent font-label text-label-lg shrink-0 transition-opacity duration-state-change ${
-            !loading && remainingToday <= 0 ? "opacity-50" : "hover:opacity-90"
-          }`}
-        >
-          <span
-            className="material-symbols-outlined text-title-md"
-            aria-hidden="true"
-          >
-            mic
-          </span>
-          <span>
-            {!loading && remainingToday <= 0
-              ? "Daily Limit Reached"
-              : "Start Speaking Practice"}
-          </span>
-        </button>
-      </article>
-
-      {/* Bento Stats Grid */}
-      <section
-        aria-label="Speaking statistics"
-        className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch"
-      >
-        <article className="h-full bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md border border-light-outline dark:border-dark-outline rounded-xl p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-            Total Sessions
-          </span>
-          <span className="font-mono text-title-lg sm:text-mono-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">
-            {loading ? "—" : totalSessions}
-          </span>
-        </article>
-        <article className="h-full bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md border border-light-outline dark:border-dark-outline rounded-xl p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-            Average Score
-          </span>
-          <span className="font-mono text-title-lg sm:text-mono-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">
-            {loading ? "—" : avgScore}
-          </span>
-        </article>
-        <article className="h-full bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md border border-light-outline dark:border-dark-outline rounded-xl p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-            Today&apos;s Sessions
-          </span>
-          <span className="font-mono text-title-lg sm:text-mono-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">
-            {loading ? "—" : `${todaySessions} / ${dailyLimit}`}
-          </span>
-        </article>
-        <article className="h-full bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md border border-light-outline dark:border-dark-outline rounded-xl p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-            Remaining Today
-          </span>
-          <span className="font-mono text-title-lg sm:text-mono-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">
-            {loading ? "—" : remainingToday}
-          </span>
-        </article>
-      </section>
-
-      {/* Paginated History + Privacy & Data Card */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
-        <article className="lg:col-span-8 bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
-          <header className="flex items-center justify-between gap-gutter-md">
-            <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-              Recent Practice History
+      {/* Today's drill */}
+      <Item>
+        <section className="relative overflow-hidden rounded-[28px] bg-ink text-paper dark:bg-card dark:ring-1 dark:ring-line p-6 sm:p-9 grid grid-cols-1 md:grid-cols-[1fr_auto] gap-8 items-center">
+          <div className="relative flex flex-col gap-5 max-w-xl">
+            <span className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-paper/50">Today&apos;s drill</span>
+            <h2 className="font-serif text-[36px] sm:text-[46px] leading-[1.02] tracking-[-0.01em]">
+              {limitReached ? (
+                <>You&apos;re done for <em className="text-ember">today.</em></>
+              ) : (
+                <>One question. <em className="text-ember">Out loud.</em></>
+              )}
             </h2>
-            <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums">
-              Page {pagination.page} of {pagination.totalPages || 1}
+            <p className="font-body text-[15px] text-paper/65 max-w-[46ch]">
+              Answer in one or two minutes. You get clarity, grammar, pace and filler-word feedback right after.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-4">
+              <button type="button" onClick={() => onStartPractice("easy")} disabled={loading || limitReached} className={btn.ember}>
+                <Mic size={18} strokeWidth={2.1} />
+                {limitReached ? "Daily limit reached" : "Start speaking"}
+                {!limitReached && <ArrowRight size={16} />}
+              </button>
+              <div className="flex items-center gap-2" aria-label={`${todaySessions} of ${dailyLimit} drills used today`}>
+                <div className="flex gap-1">
+                  {Array.from({ length: dailyLimit }).map((_, i) => (
+                    <motion.span
+                      key={i}
+                      initial={{ scaleY: 0.3, opacity: 0 }}
+                      animate={{ scaleY: 1, opacity: 1 }}
+                      transition={{ delay: 0.4 + i * 0.04 }}
+                      className={`w-1.5 h-5 rounded-full ${i < todaySessions ? "bg-ember" : "bg-paper/15"}`}
+                    />
+                  ))}
+                </div>
+                <span className="font-mono text-[12px] text-paper/55 tabular-nums">{loading ? "…" : `${remainingToday} left today`}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="relative flex flex-col items-center md:items-end gap-3 md:pr-2">
+            <AnimatePresence mode="wait">
+              <motion.div key={line.text} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <Bubble tail="center" variant="ink" className="max-w-[240px]">
+                  {line.text}
+                </Bubble>
+              </motion.div>
+            </AnimatePresence>
+            <Mascot mood={line.mood} size={128} followCursor />
+          </div>
+
+          <div className="pointer-events-none absolute -right-20 -top-24 w-80 h-80 rounded-full border border-paper/[0.07]" aria-hidden="true" />
+          <div className="pointer-events-none absolute -right-4 -top-8 w-48 h-48 rounded-full border border-paper/[0.07]" aria-hidden="true" />
+        </section>
+      </Item>
+
+      {/* Coaching: focus + week */}
+      <Item className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {loading ? (
+          <>
+            <Skeleton className="lg:col-span-7 h-64 rounded-[24px]" />
+            <Skeleton className="lg:col-span-5 h-64 rounded-[24px]" />
+          </>
+        ) : (
+          <>
+            {insights.focus && (
+              <div className="lg:col-span-7">
+                <FocusCard focus={insights.focus} onPractice={() => onStartPractice(bestLevel)} disabled={limitReached} />
+              </div>
+            )}
+            <div className={insights.focus ? "lg:col-span-5" : "lg:col-span-12"}>
+              <WeekStrip days={insights.week} streak={streak} />
+            </div>
+          </>
+        )}
+      </Item>
+
+      {/* Am I improving? */}
+      {!loading && sessions.length > 0 && (
+        <Item className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <SkillSnapshot snapshot={insights.snapshot} />
+          <ScoreTrend scores={insights.trend} onOpenProgress={() => onNavigate("progress")} />
+        </Item>
+      )}
+
+      {/* Levels */}
+      <Item as="section" aria-labelledby="levels-title" className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <h2 id="levels-title" className="font-serif text-[30px] leading-none text-fg">Your levels</h2>
+          {nextUnlock && (
+            <span className="font-mono text-[12px] text-muted">
+              {nextUnlock.sessionsRemaining} more {nextUnlock.sessionsRemaining === 1 ? "session" : "sessions"} to unlock {nextUnlock.nextLabel}
             </span>
+          )}
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          {LEVELS.map((lvl, i) => {
+            const open = unlocked.includes(lvl.key);
+            return (
+              <motion.button
+                key={lvl.key}
+                type="button"
+                disabled={!open || limitReached}
+                onClick={() => onStartPractice(lvl.key)}
+                whileHover={open && !limitReached ? { y: -4 } : undefined}
+                transition={{ type: "spring", stiffness: 400, damping: 28 }}
+                className={`group text-left rounded-[22px] border p-5 flex flex-col gap-8 min-h-[168px] transition-colors ${
+                  open ? "bg-card border-line hover:border-fg/30" : "bg-transparent border-dashed border-line"
+                } disabled:cursor-not-allowed`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[12px] text-muted">0{i + 1}</span>
+                  {open ? (
+                    <span className="w-8 h-8 rounded-full bg-card-2 grid place-items-center text-fg group-hover:bg-ember group-hover:text-ink transition-colors">
+                      <ArrowUpRight size={16} />
+                    </span>
+                  ) : (
+                    <Lock size={16} className="text-muted" />
+                  )}
+                </div>
+                <div>
+                  <p className={`font-serif text-[28px] leading-none ${open ? "text-fg" : "text-muted"}`}>{lvl.name}</p>
+                  <p className="mt-2 font-body text-[13px] text-muted leading-snug">{lvl.note}</p>
+                </div>
+              </motion.button>
+            );
+          })}
+        </div>
+      </Item>
+
+      {!loading && (
+        <Item>
+          <Milestones items={badges} />
+        </Item>
+      )}
+
+      {/* History + phrases + data */}
+      <Item className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <Card as="section" className="lg:col-span-7 p-5 sm:p-7 flex flex-col gap-4">
+          <header className="flex items-center justify-between gap-4">
+            <h2 className="font-serif text-[30px] leading-none text-fg">Recent answers</h2>
+            {totalPages > 1 && (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="Previous page"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => p - 1)}
+                  className="w-9 h-9 rounded-full grid place-items-center border border-line text-fg hover:bg-card-2 disabled:opacity-35"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <span className="px-2 font-mono text-[12px] text-muted tabular-nums">
+                  {page}/{totalPages}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Next page"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => p + 1)}
+                  className="w-9 h-9 rounded-full grid place-items-center border border-line text-fg hover:bg-card-2 disabled:opacity-35"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            )}
           </header>
 
-          {loading || historyLoading ? (
-            <div className="py-gutter-xl text-center font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-              Loading your recent sessions...
+          {loading ? (
+            <div className="flex flex-col gap-3 py-2">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-14 w-full" />
+              ))}
             </div>
           ) : sessions.length === 0 ? (
-            <div className="py-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
-              <p className="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-                No practice sessions completed yet. Start your first session
-                above!
+            <div className="py-10 flex flex-col items-center text-center gap-3">
+              <Mascot mood="sleepy" size={84} />
+              <p className="font-body text-[15px] text-muted max-w-[34ch]">
+                Nothing here yet. Your answers and scores will show up after your first drill.
               </p>
             </div>
           ) : (
-            <div className="flex flex-col divide-y divide-light-outline dark:divide-dark-outline">
-              {sessions.map((item) => {
+            <ul className="flex flex-col">
+              {pageItems.map((item, i) => {
                 const score = item.evaluation?.overallScore ?? 0;
+                const tone = scoreTone(score);
                 const durationLabel = formatDuration(item.durationSeconds);
                 return (
-                  <div
+                  <motion.li
                     key={item._id}
-                    className="py-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md"
+                    initial={{ opacity: 0, x: -8 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: i * 0.05 }}
+                    className="border-t border-line first:border-t-0"
                   >
-                    <div className="flex flex-col gap-gutter-xs min-w-0">
-                      <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-                        {item.prompt}
-                      </p>
-                      <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-                        {formatDate(item.createdAt)}
-                        {durationLabel ? ` · ${durationLabel}` : ""}
+                    <button
+                      type="button"
+                      onClick={() => handleOpenSession(item._id)}
+                      disabled={openingId === item._id}
+                      className="group w-full py-4 flex items-center gap-4 text-left"
+                    >
+                      <span className={`shrink-0 w-12 h-12 rounded-2xl grid place-items-center font-mono text-[15px] font-semibold tabular-nums ${tone.chip}`}>
+                        {score}
                       </span>
-                    </div>
-                    <div className="flex items-center gap-gutter-md shrink-0">
-                      <span
-                        className={`inline-flex items-center px-gutter-md py-gutter-xs rounded-full font-label text-label-md tabular-nums ${getScoreBadgeClass(
-                          score
-                        )}`}
-                      >
-                        {score} / 100
+                      <span className="flex-1 min-w-0">
+                        <span className="block font-body text-[15px] text-fg truncate group-hover:underline decoration-line underline-offset-4">
+                          {item.prompt}
+                        </span>
+                        <span className="block mt-0.5 font-mono text-[11.5px] text-muted">
+                          {formatDate(item.createdAt)}
+                          {durationLabel ? ` · ${durationLabel}` : ""}
+                        </span>
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenSession(item._id)}
-                        disabled={openingId === item._id}
-                        className="px-gutter-md py-gutter-xs rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary border border-light-outline dark:border-dark-outline font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:opacity-80 transition-opacity duration-state-change"
-                      >
-                        {openingId === item._id ? "Opening..." : "View"}
-                      </button>
-                    </div>
-                  </div>
+                      <span className="shrink-0 font-label text-[13px] text-muted group-hover:text-fg inline-flex items-center gap-1">
+                        {openingId === item._id ? "Opening…" : "View"}
+                        <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
+                      </span>
+                    </button>
+                  </motion.li>
                 );
               })}
+            </ul>
+          )}
+        </Card>
+
+        <div className="lg:col-span-5 flex flex-col gap-4">
+          <PhraseBank phrases={phrases} />
+
+          <Card as="aside" className="p-5 sm:p-6 flex flex-col gap-4">
+            <div className="flex items-center gap-3">
+              <span className="w-9 h-9 rounded-full bg-sage-soft dark:bg-sage/20 text-sage dark:text-[#7fc4a8] grid place-items-center">
+                <ShieldCheck size={17} />
+              </span>
+              <h2 className="font-serif text-[24px] leading-none text-fg">Your data</h2>
             </div>
-          )}
-
-          {pagination.totalPages > 1 && (
-            <footer className="pt-gutter-sm border-t border-light-outline dark:border-dark-outline flex items-center justify-between">
-              <button
-                type="button"
-                disabled={pagination.page <= 1 || historyLoading}
-                onClick={() => loadHistoryPage(pagination.page - 1)}
-                className="px-gutter-md py-gutter-xs rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary border border-light-outline dark:border-dark-outline font-label text-label-md text-light-on-surface dark:text-dark-on-surface disabled:opacity-50"
-              >
-                Previous
+            <p className="font-body text-[13.5px] text-muted">
+              Your voice recording is never saved. Transcripts and scores are yours to download or delete.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={handleExport} disabled={exporting} className={btn.ghost}>
+                <Download size={15} />
+                {exporting ? "Preparing…" : "Download my data"}
               </button>
-              <button
-                type="button"
-                disabled={
-                  pagination.page >= pagination.totalPages || historyLoading
-                }
-                onClick={() => loadHistoryPage(pagination.page + 1)}
-                className="px-gutter-md py-gutter-xs rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary disabled:opacity-50"
-              >
-                Next
-              </button>
-            </footer>
-          )}
-        </article>
-
-        <aside className="lg:col-span-4 bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
-          <div className="flex items-center gap-gutter-sm">
-            <span
-              className="material-symbols-outlined text-title-lg text-light-primary dark:text-dark-primary"
-              aria-hidden="true"
-            >
-              lock
-            </span>
-            <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-              Privacy &amp; Your Data
-            </h2>
-          </div>
-          <p className="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-            Raw audio is never saved. You own your transcripts and evaluation
-            history.
-          </p>
-
-          <div className="flex flex-col gap-gutter-sm pt-gutter-xs">
-            <button
-              type="button"
-              onClick={handleExport}
-              disabled={exporting}
-              className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-[10px] bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline font-label text-label-lg text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary transition-colors duration-state-change"
-            >
-              <span
-                className="material-symbols-outlined text-title-md"
-                aria-hidden="true"
-              >
-                download
-              </span>
-              <span>
-                {exporting ? "Preparing JSON..." : "Download My Data (JSON)"}
-              </span>
-            </button>
-
-            {!confirmDelete ? (
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(true)}
-                className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-[10px] bg-error text-on-error font-label text-label-lg hover:opacity-90 transition-opacity duration-state-change"
-              >
-                <span
-                  className="material-symbols-outlined text-title-md"
-                  aria-hidden="true"
+              {!confirmDelete && (
+                <button type="button" onClick={() => setConfirmDelete(true)} className={`${btn.quiet} !text-error hover:!bg-error/10`}>
+                  <Trash2 size={15} />
+                  Delete account
+                </button>
+              )}
+            </div>
+            <AnimatePresence initial={false}>
+              {confirmDelete && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="rounded-2xl border border-error/40 bg-error/5 p-4 flex flex-col gap-3"
                 >
-                  delete
-                </span>
-                <span>Delete Account</span>
-              </button>
-            ) : (
-              <div className="p-gutter-md rounded-lg bg-light-surface-secondary dark:bg-dark-surface-secondary border border-error flex flex-col gap-gutter-sm">
-                <p className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
-                  Permanently delete your account and all saved transcripts?
-                </p>
-                <div className="flex items-center gap-gutter-sm">
-                  <button
-                    type="button"
-                    onClick={handleDeleteAccount}
-                    disabled={deleting}
-                    className="flex-1 px-gutter-md py-gutter-xs rounded-full bg-error text-on-error font-label text-label-md hover:opacity-90"
-                  >
-                    {deleting ? "Deleting..." : "Confirm Delete"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDelete(false)}
-                    disabled={deleting}
-                    className="flex-1 px-gutter-md py-gutter-xs rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline font-label text-label-md text-light-on-surface dark:text-dark-on-surface"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </aside>
-      </section>
+                  <p className="font-body text-[14px] text-fg">Delete your account and every saved transcript? This can&apos;t be undone.</p>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={handleDeleteAccount} disabled={deleting} className={`${btn.danger} flex-1`}>
+                      {deleting ? "Deleting…" : "Delete"}
+                    </button>
+                    <button type="button" onClick={() => setConfirmDelete(false)} disabled={deleting} className={`${btn.ghost} flex-1`}>
+                      Cancel
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </Card>
+        </div>
+      </Item>
     </AppShell>
   );
 }

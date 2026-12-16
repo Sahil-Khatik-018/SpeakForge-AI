@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/useAuth";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowLeft, ArrowRight, Loader2, Mic, Pause, Play, RefreshCw, RotateCcw, Square } from "lucide-react";
+import Mascot from "../components/brand/Mascot";
+import { MASCOT_NAME } from "../components/brand/mascotName";
+import { Card, Item, Note } from "../components/app/ui";
+import { btn } from "../components/app/styles";
+import { EASE } from "../components/landing/ease";
 import {
   getPracticePrompt,
   submitPractice,
@@ -334,20 +341,34 @@ export default function Practice({
   );
   const statusLabel =
     status === "recording"
-      ? "Go ahead, I'm listening..."
+      ? `${MASCOT_NAME} is listening…`
       : status === "paused"
-      ? "Recording paused"
+      ? "Paused"
       : status === "review"
-      ? "Ready to review or submit"
+      ? "Nice. Listen back or send it"
       : status === "submitting"
-      ? "Transcribing & evaluating your speech..."
-      : "Ready to record";
+      ? "Coaching your answer…"
+      : "Ready when you are";
 
   const tooShort = status === "review" && elapsedSeconds < MIN_DURATION_SECONDS;
   const formattedDifficulty =
     promptData.difficulty.charAt(0).toUpperCase() +
     promptData.difficulty.slice(1);
   const mimeLabel = (audioBlob?.type || "audio/webm").split(";")[0];
+
+
+  const busy = status === "recording" || status === "paused" || status === "submitting";
+  const mood =
+    status === "recording"
+      ? "listening"
+      : status === "submitting"
+        ? "thinking"
+        : status === "paused"
+          ? "sleepy"
+          : status === "review"
+            ? "happy"
+            : "wave";
+  const live = status === "recording";
 
   return (
     <AppShell
@@ -358,338 +379,213 @@ export default function Practice({
       maxWidthClass="max-w-4xl"
       hideMobileNav={true}
       hideMobileHeader={true}
-      headerLeft={
-        <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
-          Speaking Studio · Live Mic
-        </span>
-      }
+      headerLeft={<span>Studio · {formattedDifficulty}</span>}
     >
-      {/* Hidden audio preview element */}
-      {audioUrl && (
-        <audio
-          ref={audioElRef}
-          src={audioUrl}
-          onEnded={() => setIsPlayingPreview(false)}
-        />
-      )}
+      {audioUrl && <audio ref={audioElRef} src={audioUrl} onEnded={() => setIsPlayingPreview(false)} />}
 
-      {/* Mobile Full-Bleed Obsidian Wrapper / Desktop Clean Workspace */}
-      <div className="-mx-gutter-md -my-gutter-lg px-gutter-md py-gutter-md min-h-screen bg-dark-background text-dark-on-surface flex flex-col justify-between gap-gutter-lg md:mx-0 md:my-0 md:p-0 md:min-h-0 md:bg-transparent md:text-inherit">
-        {/* Mobile Top Glassy Bar */}
-        <header className="flex md:hidden items-center justify-between gap-gutter-sm">
-          <button
-            type="button"
-            onClick={onBackToDashboard}
-            aria-label="Back to dashboard"
-            className="w-10 h-10 rounded-full bg-dark-surface/80 backdrop-blur-md border border-dark-outline flex items-center justify-center text-dark-on-surface"
-          >
-            <span
-              className="material-symbols-outlined text-title-md"
-              aria-hidden="true"
-            >
-              arrow_back
-            </span>
-          </button>
-          <span className="font-label text-label-md text-dark-on-surface">
-            Voice Assessment
-          </span>
-          <button
-            type="button"
-            onClick={handleSwitchPrompt}
-            disabled={
-              status === "recording" ||
-              status === "paused" ||
-              status === "submitting"
-            }
-            aria-label="Switch prompt"
-            className="w-10 h-10 rounded-full bg-dark-surface/80 backdrop-blur-md border border-dark-outline flex items-center justify-center text-dark-on-surface disabled:opacity-40"
-          >
-            <span
-              className="material-symbols-outlined text-title-md"
-              aria-hidden="true"
-            >
-              refresh
-            </span>
-          </button>
-        </header>
+      {/* Mobile top bar */}
+      <Item className="md:hidden flex items-center justify-between gap-3">
+        <button type="button" onClick={onBackToDashboard} aria-label="Back to home" className="w-10 h-10 rounded-full border border-line bg-card grid place-items-center text-fg">
+          <ArrowLeft size={18} />
+        </button>
+        <span className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-muted">Studio · {formattedDifficulty}</span>
+        <button
+          type="button"
+          onClick={handleSwitchPrompt}
+          disabled={loadingPrompt || busy}
+          aria-label="New question"
+          className="w-10 h-10 rounded-full border border-line bg-card grid place-items-center text-fg disabled:opacity-35"
+        >
+          <RefreshCw size={17} />
+        </button>
+      </Item>
 
-        {/* Desktop Prompt Presentation Card */}
-        <article className="hidden md:flex bg-light-surface/90 dark:bg-dark-surface/90 backdrop-blur-md border border-light-outline dark:border-dark-outline rounded-xl p-gutter-lg sm:p-gutter-xl flex-col gap-gutter-md shadow-sm">
-          <header className="flex flex-wrap items-center justify-between gap-gutter-sm">
-            <div className="flex flex-wrap items-center gap-gutter-sm">
-              <span className="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary border border-light-outline dark:border-dark-outline font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+      {/* Question */}
+      <Item>
+        <Card className="p-6 sm:p-9 flex flex-col gap-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-2 h-8 px-3 rounded-full bg-card-2 font-label text-[12.5px] text-fg">
+                <span className="w-1.5 h-1.5 rounded-full bg-ember" />
                 {formattedDifficulty} · {promptData.category}
               </span>
-              <span className="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums">
-                Target: 1–2 min · Min: 5s · Max: 3:00
-              </span>
+              <span className="font-mono text-[11.5px] text-muted">1–2 min · min 5s · max 3:00</span>
             </div>
-
-            <button
-              type="button"
-              onClick={handleSwitchPrompt}
-              disabled={
-                loadingPrompt ||
-                status === "recording" ||
-                status === "paused" ||
-                status === "submitting"
-              }
-              className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-[10px] bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary disabled:opacity-40"
-            >
-              <span
-                className="material-symbols-outlined text-body-lg"
-                aria-hidden="true"
-              >
-                refresh
-              </span>
-              <span>Switch Prompt</span>
+            <button type="button" onClick={handleSwitchPrompt} disabled={loadingPrompt || busy} className={`${btn.quiet} hidden md:inline-flex`}>
+              <RefreshCw size={15} />
+              New question
             </button>
-          </header>
+          </div>
 
-          <h1 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface text-balance">
-            {loadingPrompt
-              ? "Loading speaking prompt..."
-              : `“${promptData.prompt}”`}
-          </h1>
-        </article>
-
-        {/* Mobile Prompt Centerpiece */}
-        <div className="md:hidden text-center flex flex-col gap-gutter-xs pt-gutter-sm">
-          <span className="font-label text-label-md text-dark-on-surface-secondary">
-            {statusLabel}
-          </span>
-          <h1 className="font-headline text-headline-lg-mobile text-dark-on-surface text-balance">
-            {loadingPrompt
-              ? "Loading prompt..."
-              : `“${promptData.prompt}”`}
-          </h1>
-        </div>
-
-        {error && (
-          <div
-            role="alert"
-            className="p-gutter-md rounded-lg bg-dark-surface border border-error flex items-start gap-gutter-sm text-dark-on-surface"
-          >
-            <span
-              className="material-symbols-outlined text-title-md text-error shrink-0"
-              aria-hidden="true"
+          <AnimatePresence mode="wait">
+            <motion.h1
+              key={loadingPrompt ? "loading" : promptData.prompt}
+              initial={{ opacity: 0, y: 14, filter: "blur(6px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              exit={{ opacity: 0, y: -10, filter: "blur(6px)" }}
+              transition={{ duration: 0.5, ease: EASE }}
+              className="font-serif text-[30px] sm:text-[42px] leading-[1.08] tracking-[-0.01em] text-fg text-balance"
             >
-              error
-            </span>
-            <p className="font-body text-body-md">{error}</p>
-          </div>
-        )}
+              {loadingPrompt ? <span className="text-muted">Picking a question for you…</span> : <>&ldquo;{promptData.prompt}&rdquo;</>}
+            </motion.h1>
+          </AnimatePresence>
+        </Card>
+      </Item>
 
-        {/* Glassy Obsidian Audio Studio */}
-        <article className="md:bg-dark-background md:border md:border-dark-outline md:rounded-xl md:p-gutter-xl md:shadow-lg flex flex-col items-center gap-gutter-lg text-dark-on-surface">
-          <div className="w-full hidden md:flex items-center justify-between gap-gutter-md">
-            <div className="inline-flex items-center gap-gutter-sm">
-              <span
-                className={`w-2.5 h-2.5 rounded-full ${
-                  status === "recording"
-                    ? "bg-accent animate-pulse"
-                    : "bg-dark-on-surface-secondary"
-                }`}
+      {error && <Note>{error}</Note>}
+
+      {/* Studio */}
+      <Item>
+        <section className="relative overflow-hidden rounded-[28px] bg-ink text-paper dark:bg-card dark:ring-1 dark:ring-line p-6 sm:p-9 flex flex-col items-center gap-7">
+          <div className="w-full flex items-center justify-between gap-4">
+            <span className="inline-flex items-center gap-2.5 font-label text-[14px] text-paper/80">
+              <span className="relative flex w-2.5 h-2.5">
+                {live && <span className="absolute inset-0 rounded-full bg-ember animate-ping opacity-60" />}
+                <span className={`relative w-2.5 h-2.5 rounded-full ${live ? "bg-ember" : "bg-paper/30"}`} />
+              </span>
+              {statusLabel}
+            </span>
+            <span className="font-mono text-[22px] sm:text-[26px] tabular-nums">
+              {formatTimer(elapsedSeconds)}
+              <span className="text-paper/35 text-[14px]"> / 03:00</span>
+            </span>
+          </div>
+
+          <Mascot size={116} mood={mood} />
+
+          <div className="w-full h-24 sm:h-28 rounded-2xl bg-paper/[0.04] border border-paper/10 px-4 flex items-center justify-center gap-[5px]" aria-hidden="true">
+            {bars.map((pct, idx) => (
+              <motion.span
+                key={idx}
+                animate={{ height: `${Math.max(14, Math.round(pct * (live ? 0.9 : 0.45)))}%` }}
+                transition={{ type: "spring", stiffness: 500, damping: 30 }}
+                className={`w-[6px] rounded-full ${live ? "bg-ember" : status === "review" ? "bg-sun/70" : "bg-paper/20"}`}
               />
-              <span className="font-label text-label-lg text-dark-on-surface">
-                {statusLabel}
-              </span>
-            </div>
-            <div className="font-mono text-mono-lg text-dark-on-surface tabular-nums">
-              <span>{formatTimer(elapsedSeconds)}</span>
-              <span className="text-dark-on-surface-secondary text-body-lg">
-                {" "}
-                / 03:00
-              </span>
-            </div>
+            ))}
           </div>
 
-          <div className="md:hidden font-mono text-display-lg-mobile text-dark-on-surface tabular-nums">
-            {formatTimer(elapsedSeconds)}{" "}
-            <span className="text-body-lg text-dark-on-surface-secondary">
-              / 03:00
-            </span>
+          <div className="w-full h-1 rounded-full bg-paper/10 overflow-hidden">
+            <motion.div className="h-full bg-ember rounded-full" animate={{ width: `${progressPct}%` }} transition={{ duration: 0.4 }} />
           </div>
 
-          {/* Progress Bar */}
-          <div className="w-full h-1.5 rounded-full bg-dark-surface-secondary overflow-hidden">
-            <div
-              className="h-full bg-accent rounded-full transition-all duration-state-change"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-
-          {/* Luminous Lime Frequency Waveform */}
-          <div
-            className="w-full h-24 md:h-28 rounded-xl bg-dark-surface/80 backdrop-blur-md border border-dark-outline px-gutter-md md:px-gutter-lg flex items-center justify-center gap-1.5"
-            aria-hidden="true"
-          >
-            {bars.map((pct, idx) => {
-              const isHighlighted = idx % 3 !== 0 || status === "recording";
-              return (
-                <span
-                  key={idx}
-                  className={`w-1.5 rounded-full transition-all duration-150 ${
-                    status === "recording"
-                      ? "bg-accent"
-                      : isHighlighted
-                      ? "bg-dark-on-surface-secondary/70"
-                      : "bg-dark-surface-secondary"
-                  }`}
-                  style={{ height: `${Math.max(16, Math.round(pct * 0.85))}%` }}
-                />
-              );
-            })}
-          </div>
-
-          {/* Concentric-Ring Orb + Controls */}
-          <div className="flex flex-wrap items-center justify-center gap-gutter-lg md:gap-gutter-xl">
-            {(status === "recording" || status === "paused") && (
-              <button
-                type="button"
-                onClick={togglePause}
-                className="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-full bg-dark-surface/90 border border-dark-outline font-label text-label-lg text-dark-on-surface hover:bg-dark-surface-secondary transition-colors duration-state-change"
-              >
-                <span
-                  className="material-symbols-outlined text-title-md"
-                  aria-hidden="true"
+          {/* Controls */}
+          {status !== "review" && status !== "submitting" && (
+            <div className="flex items-center justify-center gap-5 sm:gap-8">
+              {busy && (
+                <button
+                  type="button"
+                  onClick={togglePause}
+                  className="h-11 px-5 rounded-full border border-paper/15 font-label text-[14px] text-paper hover:bg-paper/10 inline-flex items-center gap-2 transition-colors"
                 >
-                  {status === "paused" ? "play_arrow" : "pause"}
-                </span>
-                <span>{status === "paused" ? "Resume" : "Pause"}</span>
-              </button>
-            )}
-
-            {status === "idle" && (
-              <button
-                type="button"
-                onClick={startRecording}
-                disabled={loadingPrompt || !promptData.prompt}
-                aria-label="Start recording"
-                className="w-24 h-24 md:w-20 md:h-20 rounded-full bg-accent/20 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform duration-state-change disabled:opacity-40"
-              >
-                <span className="w-16 h-16 md:w-14 md:h-14 rounded-full bg-accent text-on-accent flex items-center justify-center shadow-md">
-                  <span
-                    className="material-symbols-outlined text-headline-md"
-                    aria-hidden="true"
-                  >
-                    mic
-                  </span>
-                </span>
-              </button>
-            )}
-
-            {(status === "recording" || status === "paused") && (
-              <button
-                type="button"
-                onClick={stopRecording}
-                aria-label="Stop recording"
-                className="w-24 h-24 md:w-20 md:h-20 rounded-full bg-accent/20 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform duration-state-change"
-              >
-                <span className="w-16 h-16 md:w-14 md:h-14 rounded-full bg-accent text-on-accent flex items-center justify-center shadow-md">
-                  <span
-                    className="material-symbols-outlined text-headline-md"
-                    aria-hidden="true"
-                  >
-                    stop
-                  </span>
-                </span>
-              </button>
-            )}
-
-            {(status === "recording" || status === "paused") && (
-              <button
-                type="button"
-                onClick={handleRetake}
-                className="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-full bg-dark-surface/90 border border-dark-outline font-label text-label-lg text-dark-on-surface hover:bg-dark-surface-secondary transition-colors duration-state-change"
-              >
-                <span
-                  className="material-symbols-outlined text-title-md"
-                  aria-hidden="true"
-                >
-                  replay
-                </span>
-                <span>Retake</span>
-              </button>
-            )}
-          </div>
-
-          {/* Post-Stop Review & Submit Bar */}
-          {(status === "review" || status === "submitting") && (
-            <div className="w-full pt-gutter-md border-t border-dark-outline flex flex-col gap-gutter-md">
-              {tooShort && (
-                <p className="font-label text-label-md text-warning text-center">
-                  Recording is under 5 seconds ({elapsedSeconds}s). Please
-                  re-record a slightly longer answer.
-                </p>
+                  {status === "paused" ? <Play size={16} /> : <Pause size={16} />}
+                  {status === "paused" ? "Resume" : "Pause"}
+                </button>
               )}
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-gutter-md">
-                <div className="flex items-center gap-gutter-sm">
-                  <button
-                    type="button"
-                    onClick={togglePreviewPlayback}
-                    aria-label={
-                      isPlayingPreview
-                        ? "Pause recorded audio preview"
-                        : "Play recorded audio preview"
-                    }
-                    className="w-10 h-10 rounded-full bg-dark-surface-secondary border border-dark-outline flex items-center justify-center text-dark-on-surface hover:opacity-80"
-                  >
-                    <span
-                      className="material-symbols-outlined text-title-lg"
-                      aria-hidden="true"
-                    >
-                      {isPlayingPreview ? "pause" : "play_arrow"}
-                    </span>
-                  </button>
-                  <div className="flex flex-col">
-                    <span className="font-label text-label-md text-dark-on-surface">
-                      Preview Recording
-                    </span>
-                    <span className="font-mono text-mono-md text-dark-on-surface-secondary tabular-nums">
-                      {formatTimer(elapsedSeconds)} · {mimeLabel}
-                    </span>
-                  </div>
-                </div>
+              <motion.button
+                type="button"
+                onClick={status === "idle" ? startRecording : stopRecording}
+                disabled={status === "idle" && (loadingPrompt || !promptData.prompt)}
+                aria-label={status === "idle" ? "Start recording" : "Stop recording"}
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.94 }}
+                className="relative w-[88px] h-[88px] rounded-full grid place-items-center disabled:opacity-40"
+              >
+                {live && (
+                  <>
+                    <motion.span className="absolute inset-0 rounded-full bg-ember/25" animate={{ scale: [1, 1.45], opacity: [0.7, 0] }} transition={{ duration: 1.6, repeat: Infinity }} />
+                    <motion.span className="absolute inset-0 rounded-full bg-ember/25" animate={{ scale: [1, 1.45], opacity: [0.7, 0] }} transition={{ duration: 1.6, repeat: Infinity, delay: 0.8 }} />
+                  </>
+                )}
+                <span className="absolute inset-0 rounded-full bg-ember" />
+                <span className="relative text-ink">
+                  {status === "idle" ? <Mic size={32} strokeWidth={2.2} /> : <Square size={26} fill="currentColor" />}
+                </span>
+              </motion.button>
 
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-gutter-sm">
-                  <button
-                    type="button"
-                    onClick={handleRetake}
-                    disabled={status === "submitting"}
-                    className="px-gutter-lg py-gutter-sm rounded-full bg-dark-surface border border-dark-outline font-label text-label-lg text-dark-on-surface hover:bg-dark-surface-secondary disabled:opacity-40"
-                  >
-                    Re-record
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSubmit}
-                    disabled={tooShort || status === "submitting"}
-                    className="inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-sm rounded-full bg-accent text-on-accent font-label text-label-lg hover:opacity-90 disabled:opacity-40"
-                  >
-                    <span>
-                      {status === "submitting"
-                        ? "Evaluating..."
-                        : "Submit Recording"}
-                    </span>
-                    <span
-                      className="material-symbols-outlined text-title-md"
-                      aria-hidden="true"
-                    >
-                      arrow_forward
-                    </span>
-                  </button>
-                </div>
-              </div>
+              {busy && (
+                <button
+                  type="button"
+                  onClick={handleRetake}
+                  className="h-11 px-5 rounded-full border border-paper/15 font-label text-[14px] text-paper hover:bg-paper/10 inline-flex items-center gap-2 transition-colors"
+                >
+                  <RotateCcw size={16} />
+                  Retake
+                </button>
+              )}
             </div>
           )}
-        </article>
 
-        <p className="md:hidden text-center font-label text-label-md text-dark-on-surface-secondary pb-gutter-xs">
-          Audio processed in memory · Never stored
-        </p>
-      </div>
+          {status === "idle" && (
+            <p className="-mt-2 font-body text-[13px] text-paper/45">Tap the mic and answer like you would in the room.</p>
+          )}
+
+          {/* Review & submit */}
+          <AnimatePresence>
+            {(status === "review" || status === "submitting") && (
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.5, ease: EASE }}
+                className="w-full flex flex-col gap-4"
+              >
+                {tooShort && (
+                  <p className="text-center font-label text-[13px] text-sun">
+                    That was only {elapsedSeconds}s. Record at least 5 seconds so there&apos;s something to coach.
+                  </p>
+                )}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 rounded-2xl bg-paper/[0.05] border border-paper/10 p-3 sm:pl-3">
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={togglePreviewPlayback}
+                      aria-label={isPlayingPreview ? "Pause your recording" : "Play your recording"}
+                      className="w-11 h-11 rounded-full bg-paper text-ink grid place-items-center hover:scale-105 transition-transform"
+                    >
+                      {isPlayingPreview ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" className="ml-0.5" />}
+                    </button>
+                    <div className="flex flex-col">
+                      <span className="font-label text-[14px] text-paper">Listen back</span>
+                      <span className="font-mono text-[11.5px] text-paper/45 tabular-nums">
+                        {formatTimer(elapsedSeconds)} · {mimeLabel}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleRetake}
+                      disabled={status === "submitting"}
+                      className="flex-1 sm:flex-none h-11 px-5 rounded-full border border-paper/15 font-label text-[14px] text-paper hover:bg-paper/10 disabled:opacity-40 inline-flex items-center justify-center gap-2"
+                    >
+                      <RotateCcw size={15} />
+                      Re-record
+                    </button>
+                    <button type="button" onClick={handleSubmit} disabled={tooShort || status === "submitting"} className={`${btn.ember} flex-1 sm:flex-none`}>
+                      {status === "submitting" ? (
+                        <>
+                          <Loader2 size={17} className="animate-spin" />
+                          Coaching…
+                        </>
+                      ) : (
+                        <>
+                          Get feedback
+                          <ArrowRight size={16} />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <div className="pointer-events-none absolute -left-24 -bottom-24 w-72 h-72 rounded-full border border-paper/[0.06]" aria-hidden="true" />
+        </section>
+      </Item>
+
+      <p className="text-center font-mono text-[11.5px] text-muted pb-4">Audio is processed in memory and never stored.</p>
     </AppShell>
   );
 }

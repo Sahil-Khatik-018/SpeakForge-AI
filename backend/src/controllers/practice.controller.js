@@ -4,7 +4,7 @@ import PracticeSession from "../models/PracticeSession.js";
 import { findAllowedPrompt } from "../data/practicePrompts.js";
 import { verifyAudioMagicBytes } from "../middleware/upload.middleware.js";
 import { DIFFICULTY_LEVELS, getUnlockedLevels } from "../utils/progression.js";
-import { getDailyPracticeLimit, getStartOfUtcDay } from "../utils/quota.js";
+import { getDailyPracticeLimit, getStartOfUtcDay, releaseDailySlot, reserveDailySlot } from "../utils/quota.js";
 import {
   getPracticeHistory,
   getPracticePrompt,
@@ -125,21 +125,31 @@ export const submitPractice = asyncHandler(async (req, res) => {
     createdAt: { $gte: getStartOfUtcDay() },
   });
 
+  const limitMessage = `Daily practice limit reached (${dailyLimit} practices per day). Please come back tomorrow.`;
   if (todayCount >= dailyLimit) {
-    throw new ApiError(
-      429,
-      `Daily practice limit reached (${dailyLimit} practices per day). Please come back tomorrow.`
-    );
+    throw new ApiError(429, limitMessage);
   }
 
-  const { session, user } = await processPracticeSubmission({
-    user: req.user,
-    promptObj,
-    audioBuffer: req.file.buffer,
-    mimetype: req.file.mimetype,
-    originalName: req.file.originalname,
-    durationSeconds: validatedDuration,
-  });
+  // Atomic reservation: closes the gap where parallel requests all passed the count above.
+  if (!(await reserveDailySlot(req.user._id, dailyLimit))) {
+    throw new ApiError(429, limitMessage);
+  }
+
+  let result;
+  try {
+    result = await processPracticeSubmission({
+      user: req.user,
+      promptObj,
+      audioBuffer: req.file.buffer,
+      mimetype: req.file.mimetype,
+      originalName: req.file.originalname,
+      durationSeconds: validatedDuration,
+    });
+  } catch (err) {
+    await releaseDailySlot(req.user._id);
+    throw err;
+  }
+  const { session, user } = result;
 
   res.status(201).json({
     success: true,

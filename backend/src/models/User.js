@@ -76,6 +76,18 @@ const userSchema = new mongoose.Schema(
       min: 0,
     },
 
+    // Daily practice quota, reserved atomically before the (slow, paid) AI work starts.
+    quotaDay: {
+      type: String,
+      default: null,
+    },
+
+    quotaUsed: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
     lastLogin: {
       type: Date,
       default: Date.now,

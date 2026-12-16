@@ -111,7 +111,8 @@ const normalizeEvaluation = (raw) => ({
  * Sends a single evaluation request to a specified Gemini model.
  */
 const requestGemini = async (model, apiKey, prompt, transcript, options = {}) => {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  // The key goes in a header, never the URL, so it can't leak into proxy or access logs.
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
   const requestBody = {
     contents: [
@@ -128,7 +129,7 @@ const requestGemini = async (model, apiKey, prompt, transcript, options = {}) =>
 
   const response = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify(requestBody),
     signal: AbortSignal.timeout(20000),
   });
@@ -181,10 +182,7 @@ const evaluateWithGemini = async (transcript, prompt, options = {}) => {
             latencyMs: Date.now() - startedAt,
             status: "error",
           });
-          lastError = new ApiError(
-            502,
-            `AI evaluation failed.${providerMessage ? ` (${providerMessage})` : ""}`
-          );
+          lastError = new ApiError(502, "We couldn't score that answer right now. Please try again.");
 
           // If momentary 503 (high demand), wait 1 second and retry once
           if (response.status === 503 && attempt === 1) {
