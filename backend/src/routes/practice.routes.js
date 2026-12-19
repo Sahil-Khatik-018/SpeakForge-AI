@@ -6,7 +6,7 @@ import {
   submitFeedbackRating,
   submitPractice,
 } from "../controllers/practice.controller.js";
-import { protect, requireConsent } from "../middleware/auth.middleware.js";
+import { protect, requireAdult, requireConsent } from "../middleware/auth.middleware.js";
 import { createRateLimiter } from "../middleware/rateLimiter.middleware.js";
 import upload from "../middleware/upload.middleware.js";
 
@@ -20,25 +20,26 @@ const practiceSubmitLimiter = createRateLimiter({
 });
 
 // Get a practice prompt for the user to answer
-router.get("/prompt", protect, requireConsent, getPrompt);
+router.get("/prompt", protect, requireConsent, requireAdult, getPrompt);
 
 // List authenticated user's past practice sessions
-router.get("/history", protect, requireConsent, getHistory);
+router.get("/history", protect, requireConsent, requireAdult, getHistory);
 
 // Submit a recorded answer: audio -> transcript -> AI evaluation -> saved result
 router.post(
   "/submit",
   protect,
   requireConsent,
+  requireAdult,
   practiceSubmitLimiter,
   upload.single("audio"),
   submitPractice
 );
 
 // Reopen a specific past practice session (strictly scoped to req.user._id)
-router.get("/:id", protect, requireConsent, getSessionById);
+router.get("/:id", protect, requireConsent, requireAdult, getSessionById);
 
 // Save one-tap feedback usefulness rating ("Was this feedback useful?")
-router.patch("/:id/feedback", protect, requireConsent, submitFeedbackRating);
+router.patch("/:id/feedback", protect, requireConsent, requireAdult, submitFeedbackRating);
 
 export default router;

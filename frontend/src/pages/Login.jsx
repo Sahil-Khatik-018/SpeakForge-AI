@@ -1,16 +1,23 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { GoogleLogin } from "@react-oauth/google";
 import { AnimatePresence, motion } from "motion/react";
 import { AlertCircle, ArrowLeft, MicOff, ShieldCheck } from "lucide-react";
 import { useAuth } from "../context/useAuth";
 import { useTheme } from "../context/useTheme";
+import { passwordLogin } from "../services/auth.service";
 import AuthLayout from "../components/AuthLayout";
+import { TextField } from "../components/app/form";
+import { btn } from "../components/app/styles";
+import { readFormError } from "../utils/formError";
 import usePageMeta from "../utils/usePageMeta";
 
 export default function Login({ onBack }) {
   usePageMeta({ title: "Sign in", noindex: true });
-  const { loginWithGoogle } = useAuth();
+  const { loginWithGoogle, startSession } = useAuth();
   const { resolvedTheme } = useTheme();
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [signingIn, setSigningIn] = useState(false);
 
@@ -28,6 +35,19 @@ export default function Login({ onBack }) {
       await loginWithGoogle(idToken);
     } catch (err) {
       setError(err?.response?.data?.message || "We couldn't finish signing you in. Try again.");
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handlePasswordLogin = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSigningIn(true);
+    try {
+      startSession(await passwordLogin(identifier, password));
+    } catch (err) {
+      setError(readFormError(err).message);
     } finally {
       setSigningIn(false);
     }
@@ -60,10 +80,43 @@ export default function Login({ onBack }) {
         Sign in to <em className="text-ember">practice.</em>
       </h1>
       <p className="mt-4 font-body text-[16px] text-muted leading-relaxed max-w-[42ch]">
-        One tap with Google. We use your name, email and photo for your account, nothing else.
+        Use your email or username, or continue with Google.
       </p>
 
-      <div className="mt-9 flex flex-col items-start gap-3">
+      <form onSubmit={handlePasswordLogin} className="mt-8 flex flex-col gap-4">
+        <TextField
+          label="Email or username"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          required
+          value={identifier}
+          onChange={(e) => setIdentifier(e.target.value)}
+        />
+        <TextField
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          required
+          maxLength={128}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button type="submit" disabled={signingIn} className={btn.ember}>
+            Sign in
+          </button>
+          <Link to="/forgot-password" className="font-label text-[14px] text-muted hover:text-fg underline underline-offset-4">
+            Forgot password?
+          </Link>
+        </div>
+      </form>
+
+      <div className="mt-7 flex items-center gap-4 font-body text-[13px] text-muted" aria-hidden="true">
+        <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
+      </div>
+
+      <div className="mt-7 flex flex-col items-start gap-3">
         <div className={`transition-opacity ${signingIn ? "opacity-50 pointer-events-none" : ""}`}>
           <GoogleLogin
             onSuccess={handleSuccess}
@@ -105,7 +158,14 @@ export default function Login({ onBack }) {
         )}
       </AnimatePresence>
 
-      <ul className="mt-10 pt-6 border-t border-line flex flex-col gap-3 font-body text-[14px] text-muted">
+      <p className="mt-7 font-body text-[15px] text-muted">
+        New here?{" "}
+        <Link to="/signup" className="text-fg font-medium underline underline-offset-4">
+          Create an account
+        </Link>
+      </p>
+
+      <ul className="mt-8 pt-6 border-t border-line flex flex-col gap-3 font-body text-[14px] text-muted">
         <li className="flex items-start gap-3">
           <MicOff size={17} className="text-ember shrink-0 mt-0.5" strokeWidth={1.8} />
           Your recordings are never saved, only the transcript and scores.

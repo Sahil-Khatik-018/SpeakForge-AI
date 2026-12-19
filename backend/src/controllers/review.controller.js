@@ -4,6 +4,8 @@ import AppReview from "../models/AppReview.js";
 import PracticeSession from "../models/PracticeSession.js";
 
 const MIN_SESSIONS_FOR_REVIEW = 2;
+const MIN_COMMENT = 10;
+const MAX_COMMENT = 300;
 
 const getCompletedCount = async (user) => {
   const cached = Number(user.totalCompletedSessions) || 0;
@@ -11,45 +13,48 @@ const getCompletedCount = async (user) => {
   return PracticeSession.countDocuments({ userId: user._id });
 };
 
+const ROLE_LABELS = {
+  student: "Student",
+  fresher: "Fresher",
+  working: "Working professional",
+  business: "Business owner",
+  homemaker: "Homemaker",
+};
+
+/** What strangers see of a reviewer: "Asha V.", what they do and their character. Never the full name or photo. */
+const publicAuthor = ({ name, occupation, avatarSeed }) => {
+  const [first, ...others] = name.trim().split(/\s+/);
+  const initial = others.length ? ` ${[...others.at(-1)][0].toUpperCase()}.` : "";
+  return { name: first + initial, role: ROLE_LABELS[occupation] || "Learner", avatarSeed };
+};
+
 export const getPublicReviews = asyncHandler(async (_req, res) => {
   const reviews = await AppReview.find({ isApproved: true })
-    .populate("userId", "name profilePicture")
-    .select("rating roleLabel comment createdAt userId")
+    .populate({ path: "userId", select: "name occupation avatarSeed", match: { isActive: true } })
+    .select("rating comment userId")
     .sort({ createdAt: -1 })
     .limit(6)
     .lean();
 
-  // Only expose safe public fields (never email, googleId, or internal IDs)
-  const sanitized = reviews
-    .filter((r) => r.userId)
-    .map((r) => ({
-      _id: r._id,
-      rating: r.rating,
-      roleLabel: r.roleLabel || "Learner",
-      comment: r.comment,
-      authorName: r.userId.name,
-      authorPicture: r.userId.profilePicture || "",
-      createdAt: r.createdAt,
-    }));
-
   res.status(200).json({
     success: true,
-    reviews: sanitized,
+    reviews: reviews
+      .filter((r) => r.userId)
+      .map((r) => ({ _id: r._id, rating: r.rating, comment: r.comment, author: publicAuthor(r.userId) })),
   });
 });
 
 export const getMyReview = asyncHandler(async (req, res) => {
   const [review, completedCount] = await Promise.all([
-    AppReview.findOne({ userId: req.user._id }).select("-__v").lean(),
+    AppReview.findOne({ userId: req.user._id }).select("rating comment isApproved").lean(),
     getCompletedCount(req.user),
   ]);
 
   res.status(200).json({
     success: true,
     eligible: completedCount >= MIN_SESSIONS_FOR_REVIEW,
-    minSessionsRequired: MIN_SESSIONS_FOR_REVIEW,
-    completedSessions: completedCount,
-    review: review || null,
+    review,
+    author: publicAuthor(req.user),
   });
 });
 
@@ -62,52 +67,22 @@ export const upsertMyReview = asyncHandler(async (req, res) => {
     );
   }
 
-  const { rating, roleLabel, comment } = req.body;
-  const parsedRating = Number(rating);
-
-  if (
-    !Number.isInteger(parsedRating) ||
-    parsedRating < 1 ||
-    parsedRating > 5
-  ) {
-    throw new ApiError(400, "Rating must be a whole number between 1 and 5.");
+  const { rating, comment } = req.body;
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    throw new ApiError(400, "Choose 1 to 5 stars.", "rating");
+  }
+  const text = typeof comment === "string" ? comment.trim() : "";
+  if (text.length < MIN_COMMENT || text.length > MAX_COMMENT) {
+    throw new ApiError(400, `Write between ${MIN_COMMENT} and ${MAX_COMMENT} characters.`, "comment");
   }
 
-  if (typeof comment !== "string" || comment.trim().length < 10) {
-    throw new ApiError(
-      400,
-      "Please write a genuine review of at least 10 characters."
-    );
-  }
-
-  const cleanComment = comment.trim().slice(0, 300);
-  const cleanRole =
-    typeof roleLabel === "string" && roleLabel.trim()
-      ? roleLabel.trim().slice(0, 60)
-      : "Learner";
-
-  // Always reset isApproved to false on create/edit so edited reviews require
-  // fresh approval before appearing on the public landing page.
-  const review = await AppReview.findOneAndUpdate(
+  // Every edit needs a fresh approval before it shows on the landing page again.
+  await AppReview.updateOne(
     { userId: req.user._id },
-    {
-      userId: req.user._id,
-      rating: parsedRating,
-      roleLabel: cleanRole,
-      comment: cleanComment,
-      isApproved: false,
-    },
-    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
-  )
-    .select("-__v")
-    .lean();
-
-  res.status(200).json({
-    success: true,
-    message:
-      "Thank you! Your review has been saved and queued for approval before appearing on the homepage.",
-    review,
-  });
+    { rating, comment: text, isApproved: false },
+    { upsert: true, runValidators: true }
+  );
+  res.status(200).json({ success: true });
 });
 
 export const deleteMyReview = asyncHandler(async (req, res) => {

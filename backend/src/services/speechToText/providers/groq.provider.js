@@ -113,13 +113,6 @@ const transcribeWithGroq = async (
 
   const data = await response.json();
 
-  if (!data.text || !data.text.trim()) {
-    throw new ApiError(
-      422,
-      "No speech was detected in the recording. Please try again."
-    );
-  }
-
   const audioDuration = Number(data.duration) || 0;
   options.onUsage?.({
     stage: "stt",
@@ -129,6 +122,14 @@ const transcribeWithGroq = async (
     latencyMs: Date.now() - startedAt,
     status: "success",
   });
+
+  // Checked after logging: a silent recording uses up the quota too.
+  if (!data.text || !data.text.trim()) {
+    throw new ApiError(
+      422,
+      "No speech was detected in the recording. Please try again."
+    );
+  }
 
   if (options.includeDetails) {
     return {

@@ -194,6 +194,19 @@ const evaluateWithGemini = async (transcript, prompt, options = {}) => {
         }
 
         const data = await response.json();
+        // Logged before reading the answer: an unusable answer spends tokens too.
+        const usage = data?.usageMetadata || {};
+        options.onUsage?.({
+          stage: "evaluation",
+          provider: "gemini",
+          model,
+          promptTokens: Number(usage.promptTokenCount) || 0,
+          outputTokens: Number(usage.candidatesTokenCount) || 0,
+          totalTokens: Number(usage.totalTokenCount) || 0,
+          latencyMs: Date.now() - startedAt,
+          status: "success",
+        });
+
         const textPart =
           data?.candidates?.[0]?.content?.parts?.find((p) => p.text && !p.thought) ||
           data?.candidates?.[0]?.content?.parts?.[0];
@@ -209,18 +222,6 @@ const evaluateWithGemini = async (transcript, prompt, options = {}) => {
         } catch {
           throw new ApiError(502, "AI evaluation returned an invalid response.");
         }
-
-        const usage = data?.usageMetadata || {};
-        options.onUsage?.({
-          stage: "evaluation",
-          provider: "gemini",
-          model,
-          promptTokens: Number(usage.promptTokenCount) || 0,
-          outputTokens: Number(usage.candidatesTokenCount) || 0,
-          totalTokens: Number(usage.totalTokenCount) || 0,
-          latencyMs: Date.now() - startedAt,
-          status: "success",
-        });
 
         return parsed;
       } catch (err) {

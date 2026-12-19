@@ -1,3 +1,5 @@
+import { formatDateTime, formatDay } from "../../utils/formatDate";
+
 // Turns the saved practice history into coaching signals for the dashboard.
 // Sessions arrive newest first.
 
@@ -85,8 +87,14 @@ export function todaysFocus(snapshot) {
 export function scoreTrend(sessions) {
   return sessions
     .slice(0, 10)
-    .map(pick.score)
-    .filter((v) => v !== null)
+    .filter((s) => pick.score(s) !== null)
+    .map((s) => ({
+      key: s._id,
+      label: formatDay(s.createdAt),
+      title: formatDateTime(s.createdAt),
+      value: pick.score(s),
+      rows: [{ name: "score", value: pick.score(s) }],
+    }))
     .reverse();
 }
 
@@ -108,6 +116,7 @@ export function thisWeek(sessions, now = new Date()) {
     return {
       label: d.toLocaleDateString("en-IN", { weekday: "narrow" }),
       date: d.getDate(),
+      title: d.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" }),
       count: counts.get(dayKey(d)) || 0,
       isToday: dayKey(d) === dayKey(now),
       isFuture: d > now,

@@ -27,7 +27,16 @@ export function validateEnv() {
     );
   }
 
+  if (!/^[0-9a-f]{64}$/i.test(String(process.env.DATA_ENCRYPTION_KEY || "").trim())) {
+    problems.push(
+      "DATA_ENCRYPTION_KEY must be 64 hex characters. Create one with: node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\" (keep a safe backup: losing it makes saved phone numbers unreadable).",
+    );
+  }
+
   if (isProduction()) {
+    for (const key of ["SMTP_URL", "MAIL_FROM"]) {
+      if (!String(process.env[key] || "").trim()) problems.push(`${key} is required in production to email sign-up codes.`);
+    }
     if (!String(process.env.CLIENT_URL || "").trim()) {
       problems.push("CLIENT_URL is required in production (your frontend URL, used for CORS).");
     } else if (/localhost|127\.0\.0\.1/.test(process.env.CLIENT_URL)) {

@@ -5,6 +5,7 @@ import Mascot from "../brand/Mascot";
 import Wordmark from "../brand/Wordmark";
 import { Eyebrow, Reveal, SplitWords } from "./Reveal";
 import { EASE } from "./ease";
+import Avatar from "../brand/Avatar";
 import { getPublicReviews } from "../../services/review.service";
 
 /* ------------------------------------------------------------------ */
@@ -372,23 +373,17 @@ export function Reviews() {
         {reviews.map((r, i) => (
           <Reveal key={r._id} delay={i * 0.06} className="break-inside-avoid">
             <figure className="rounded-[24px] bg-card border border-line p-6">
-              <div className="flex gap-0.5 text-ember" aria-label={`${r.rating} out of 5`}>
+              <div className="flex gap-0.5 text-ember" role="img" aria-label={`${r.rating} out of 5`}>
                 {Array.from({ length: 5 }).map((_, s) => (
                   <Star key={s} size={15} fill={s < r.rating ? "currentColor" : "none"} strokeWidth={1.6} />
                 ))}
               </div>
               <blockquote className="mt-4 font-serif text-[21px] leading-snug text-fg">&ldquo;{r.comment}&rdquo;</blockquote>
               <figcaption className="mt-5 flex items-center gap-3">
-                {r.authorPicture ? (
-                  <img src={r.authorPicture} alt="" referrerPolicy="no-referrer" className="w-9 h-9 rounded-full object-cover" />
-                ) : (
-                  <span className="w-9 h-9 rounded-full bg-ember text-ink grid place-items-center font-label text-[13px]">
-                    {(r.authorName || "?").slice(0, 1)}
-                  </span>
-                )}
+                <Avatar user={r.author} size={40} />
                 <span>
-                  <span className="block font-label text-[14px] text-fg">{r.authorName}</span>
-                  <span className="block font-label text-[12px] text-muted">{r.roleLabel}</span>
+                  <span className="block font-label text-[14px] text-fg">{r.author.name}</span>
+                  <span className="block font-label text-[12px] text-muted">{r.author.role}</span>
                 </span>
               </figcaption>
             </figure>

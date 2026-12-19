@@ -10,12 +10,8 @@ export const getMyReview = async () => {
   return response.data;
 };
 
-export const submitMyReview = async ({ rating, roleLabel, comment }) => {
-  const response = await api.post("/reviews", {
-    rating,
-    roleLabel,
-    comment,
-  });
+export const submitMyReview = async ({ rating, comment }) => {
+  const response = await api.post("/reviews", { rating, comment });
   return response.data;
 };
 

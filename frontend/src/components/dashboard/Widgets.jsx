@@ -19,6 +19,8 @@ import { Card } from "../app/ui";
 import { btn } from "../app/styles";
 import { EASE } from "../landing/ease";
 import Mascot from "../brand/Mascot";
+import LineChart from "../charts/LineChart";
+import PointLayer from "../charts/PointLayer";
 import { IDEAL_PACE } from "./insights";
 
 /* ---------- Daily goal ring ---------- */
@@ -108,6 +110,14 @@ export function FocusCard({ focus, onPractice, disabled }) {
 /* ---------- Week strip ---------- */
 
 export function WeekStrip({ days, streak }) {
+  const [active, setActive] = useState(null);
+  const points = days.map((d, i) => ({
+    key: d.title,
+    x: ((i + 0.5) / days.length) * 100,
+    y: 30,
+    title: d.title,
+    rows: [{ name: d.count === 1 ? "answer" : "answers", value: d.count }],
+  }));
   return (
     <Card className="p-5 sm:p-6 flex flex-col gap-5 h-full">
       <div className="flex items-center justify-between">
@@ -117,31 +127,33 @@ export function WeekStrip({ days, streak }) {
           {streak} day streak
         </span>
       </div>
-      <ol className="grid grid-cols-7 gap-1.5">
-        {days.map((d, i) => {
-          const active = d.count > 0;
-          return (
-            <li key={i} className="flex flex-col items-center gap-2">
-              <span className={`font-mono text-[11px] ${d.isToday ? "text-fg" : "text-muted"}`}>{d.label}</span>
-              <motion.span
-                initial={{ scale: 0.6, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ delay: 0.2 + i * 0.05, type: "spring", stiffness: 400, damping: 22 }}
-                title={`${d.count} ${d.count === 1 ? "answer" : "answers"}`}
-                className={`w-full aspect-square rounded-2xl grid place-items-center ${
-                  active
-                    ? "bg-ember text-ink"
-                    : d.isFuture
-                      ? "border border-dashed border-line text-muted/50"
-                      : "bg-card-2 text-muted"
-                } ${d.isToday ? "ring-2 ring-offset-2 ring-offset-card ring-fg/70" : ""}`}
-              >
-                {active ? <Flame size={20} fill="currentColor" /> : <span className="font-mono text-[13px]">{d.date}</span>}
-              </motion.span>
-            </li>
-          );
-        })}
-      </ol>
+      <div className="relative">
+        <ol className="grid grid-cols-7 gap-1.5">
+          {days.map((d, i) => {
+            const active = d.count > 0;
+            return (
+              <li key={i} className="flex flex-col items-center gap-2">
+                <span className={`font-mono text-[11px] ${d.isToday ? "text-fg" : "text-muted"}`}>{d.label}</span>
+                <motion.span
+                  initial={{ scale: 0.6, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ delay: 0.2 + i * 0.05, type: "spring", stiffness: 400, damping: 22 }}
+                  className={`w-full aspect-square rounded-2xl grid place-items-center ${
+                    active
+                      ? "bg-ember text-ink"
+                      : d.isFuture
+                        ? "border border-dashed border-line text-muted/50"
+                        : "bg-card-2 text-muted"
+                  } ${d.isToday ? "ring-2 ring-offset-2 ring-offset-card ring-fg/70" : ""}`}
+                >
+                  {active ? <Flame size={20} fill="currentColor" /> : <span className="font-mono text-[13px]">{d.date}</span>}
+                </motion.span>
+              </li>
+            );
+          })}
+        </ol>
+        <PointLayer points={points} active={active} onActive={setActive} />
+      </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-2xl bg-card-2/60 px-4 py-3">
           <p className="font-serif text-[28px] leading-none text-fg tabular-nums">{days.reduce((n, d) => n + d.count, 0)}</p>
@@ -232,29 +244,17 @@ export function SkillSnapshot({ snapshot }) {
 
 /* ---------- Score trend ---------- */
 
-export function ScoreTrend({ scores, onOpenProgress }) {
-  const w = 320;
-  const h = 150;
-  const pad = 12;
-  const left = 26;
+export function ScoreTrend({ points, onOpenProgress }) {
+  const scores = points.map((p) => p.value);
   // Zoom the scale to the scores so small improvements are visible.
   const lo = Math.max(0, Math.floor((Math.min(...scores) - 8) / 10) * 10);
   const hi = Math.min(100, Math.ceil((Math.max(...scores) + 8) / 10) * 10);
-  const yOf = (v) => h - pad - ((v - lo) / Math.max(1, hi - lo)) * (h - pad * 2);
-  const pts = scores.map((v, i) => ({
-    x: scores.length === 1 ? (left + w) / 2 : left + (i / (scores.length - 1)) * (w - left - pad),
-    y: yOf(v),
-  }));
-  const ticks = [lo, Math.round((lo + hi) / 2), hi];
-  const line = pts.map((p, i) => `${i ? "L" : "M"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
-  const first = scores[0];
-  const last = scores[scores.length - 1];
-  const change = scores.length > 1 ? last - first : null;
+  const change = scores[scores.length - 1] - scores[0];
   return (
-    <Card className="p-5 sm:p-6 flex flex-col gap-4 h-full">
+    <Card className="p-5 sm:p-6 flex flex-col gap-4 h-full min-w-0">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="font-serif text-[26px] leading-none text-fg">Score trend</h2>
-        {change !== null && (
+        {scores.length > 1 && (
           <span className={`font-mono text-[12px] ${change >= 0 ? "text-sage dark:text-[#7fc4a8]" : "text-ember-deep dark:text-[#f0835e]"}`}>
             {change >= 0 ? "+" : ""}
             {change} since {scores.length} answers ago
@@ -264,43 +264,7 @@ export function ScoreTrend({ scores, onOpenProgress }) {
       {scores.length < 2 ? (
         <p className="font-body text-[14px] text-muted py-6">Two answers and your trend line shows up here.</p>
       ) : (
-        <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto overflow-visible text-ember" role="img" aria-label={`Last ${scores.length} scores, from ${first} to ${last}`}>
-          {ticks.map((t) => (
-            <g key={t}>
-              <line x1={left} x2={w} y1={yOf(t)} y2={yOf(t)} className="stroke-line" strokeDasharray="2 4" />
-              <text x={left - 6} y={yOf(t) + 3.5} textAnchor="end" className="fill-muted font-mono text-[10px]">
-                {t}
-              </text>
-            </g>
-          ))}
-          <motion.path
-            d={line}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            initial={{ pathLength: 0 }}
-            animate={{ pathLength: 1 }}
-            transition={{ duration: 1.2, ease: EASE }}
-          />
-          {pts.map((p, i) => (
-            <motion.circle
-              key={i}
-              cx={p.x}
-              cy={p.y}
-              r={i === pts.length - 1 ? 5 : 3}
-              fill="currentColor"
-              className="stroke-card"
-              strokeWidth="2"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.3 + i * 0.07 }}
-            >
-              <title>{scores[i]}</title>
-            </motion.circle>
-          ))}
-        </svg>
+        <LineChart label={`Your last ${scores.length} scores`} toneClass="text-ember" points={points} ticks={[lo, (lo + hi) / 2, hi]} />
       )}
       <button type="button" onClick={onOpenProgress} className={`${btn.quiet} self-start -ml-3 mt-auto`}>
         All charts
@@ -418,6 +382,20 @@ export function PhraseBank({ phrases }) {
           {showAll ? "Show less" : `Show all ${phrases.length}`}
         </button>
       )}
+    </Card>
+  );
+}
+
+/* ---------- Birthday ---------- */
+
+export function BirthdayCard({ name }) {
+  return (
+    <Card className="p-5 sm:p-7 flex items-center gap-5 !bg-sun !border-sun text-ink">
+      <Mascot mood="cheer" size={84} />
+      <div>
+        <h2 className="font-serif text-[30px] sm:text-[38px] leading-none">Happy birthday, {name}!</h2>
+        <p className="mt-2 font-body text-[15px]">Make a wish. Then say it out loud, in English.</p>
+      </div>
     </Card>
   );
 }

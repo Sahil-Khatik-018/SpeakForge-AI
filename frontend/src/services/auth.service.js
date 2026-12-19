@@ -1,9 +1,10 @@
 import api from "./api.js";
 
-export const googleLogin = async (idToken) => {
-  const response = await api.post("/auth/google", {
-    idToken,
-  });
+const post = async (path, body) => (await api.post(`/auth/${path}`, body)).data;
 
-  return response.data;
-};
+export const googleLogin = (idToken) => post("google", { idToken });
+export const passwordLogin = (identifier, password) => post("login", { identifier, password });
+export const requestSignup = (details) => post("signup", details);
+export const verifySignup = (requestId, code) => post("signup/verify", { requestId, code });
+export const requestPasswordReset = (email) => post("password/forgot", { email });
+export const resetPassword = (details) => post("password/reset", details);

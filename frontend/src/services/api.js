@@ -22,7 +22,7 @@ api.interceptors.response.use(
     const status = error.response?.status;
     const url = error.config?.url || "";
 
-    if (status === 401 && !url.includes("/auth/google")) {
+    if (status === 401 && !url.startsWith("/auth/")) {
       localStorage.removeItem("speakforge_token");
       localStorage.removeItem("speakforge_user");
       window.dispatchEvent(new Event("speakforge:unauthorized"));
@@ -33,6 +33,14 @@ api.interceptors.response.use(
       error.response?.data?.code === "CONSENT_REQUIRED"
     ) {
       window.dispatchEvent(new Event("speakforge:consent-required"));
+    }
+
+    if (status === 403 && error.response?.data?.code === "ADULT_REQUIRED") {
+      window.dispatchEvent(new Event("speakforge:adult-required"));
+    }
+
+    if (status === 403 && error.response?.data?.code === "ADMIN_CODE_REQUIRED") {
+      window.dispatchEvent(new Event("speakforge:admin-code-required"));
     }
 
     return Promise.reject(error);

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { googleLogin } from "../services/auth.service.js";
+import { getCurrentUser } from "../services/user.service.js";
+import { endAdminSession } from "../services/admin.service.js";
 import { AuthContext } from "./useAuth.js";
 
 const isTokenExpired = (jwt) => {
@@ -22,30 +24,46 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  const updateUser = useCallback((nextUser) => {
+    setUser(nextUser);
+    if (nextUser) {
+      localStorage.setItem("speakforge_user", JSON.stringify(nextUser));
+    }
+  }, []);
+
   const logout = useCallback(() => {
     setUser(null);
 
     localStorage.removeItem("speakforge_token");
     localStorage.removeItem("speakforge_user");
+    endAdminSession();
   }, []);
 
   useEffect(() => {
-    const storedToken = localStorage.getItem("speakforge_token");
-    const storedUser = localStorage.getItem("speakforge_user");
-
-    if (storedToken && storedUser) {
-      try {
-        if (isTokenExpired(storedToken)) {
-          logout();
-        } else {
-          setUser(JSON.parse(storedUser));
-        }
-      } catch {
+    const restore = async () => {
+      const storedToken = localStorage.getItem("speakforge_token");
+      const storedUser = localStorage.getItem("speakforge_user");
+      if (!storedToken || !storedUser) return;
+      if (isTokenExpired(storedToken)) {
         logout();
+        return;
       }
-    }
-
-    setLoading(false);
+      try {
+        // The server copy is the true one: details may have changed on another device.
+        const { user: fresh } = await getCurrentUser();
+        localStorage.setItem("speakforge_user", JSON.stringify(fresh));
+        setUser(fresh);
+      } catch (err) {
+        // 401 is already handled by the API client. Offline or server down: use the saved copy.
+        if (err.response?.status === 401) return;
+        try {
+          setUser(JSON.parse(storedUser));
+        } catch {
+          logout();
+        }
+      }
+    };
+    restore().finally(() => setLoading(false));
   }, [logout]);
 
   useEffect(() => {
@@ -57,37 +75,34 @@ export const AuthProvider = ({ children }) => {
           ...prev,
           isAdultConfirmed: false,
           privacyAcceptedAt: null,
+          needsConsent: true,
         };
         localStorage.setItem("speakforge_user", JSON.stringify(updated));
         return updated;
       });
     };
 
+    // An admin reset the birth date: the fresh copy sends the user to that question again.
+    const handleAdultRequired = () => getCurrentUser().then((res) => updateUser(res.user)).catch(() => {});
+
     window.addEventListener("speakforge:unauthorized", handleUnauthorized);
     window.addEventListener("speakforge:consent-required", handleConsentRequired);
+    window.addEventListener("speakforge:adult-required", handleAdultRequired);
     return () => {
       window.removeEventListener("speakforge:unauthorized", handleUnauthorized);
       window.removeEventListener("speakforge:consent-required", handleConsentRequired);
+      window.removeEventListener("speakforge:adult-required", handleAdultRequired);
     };
-  }, [logout]);
+  }, [logout, updateUser]);
 
-  const loginWithGoogle = async (idToken) => {
-    const data = await googleLogin(idToken);
-
-    setUser(data.user);
-
+  /** Saves a successful sign-in response ({ token, user }). */
+  const startSession = useCallback((data) => {
     localStorage.setItem("speakforge_token", data.token);
     localStorage.setItem("speakforge_user", JSON.stringify(data.user));
-
-    return data;
-  };
-
-  const updateUser = useCallback((nextUser) => {
-    setUser(nextUser);
-    if (nextUser) {
-      localStorage.setItem("speakforge_user", JSON.stringify(nextUser));
-    }
+    setUser(data.user);
   }, []);
+
+  const loginWithGoogle = async (idToken) => startSession(await googleLogin(idToken));
 
   return (
     <AuthContext.Provider
@@ -95,6 +110,7 @@ export const AuthProvider = ({ children }) => {
         user,
         loading,
         loginWithGoogle,
+        startSession,
         updateUser,
         logout,
       }}
