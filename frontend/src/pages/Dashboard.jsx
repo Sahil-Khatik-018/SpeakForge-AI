@@ -10,6 +10,7 @@ import Mascot from "../components/brand/Mascot";
 import { MASCOT_NAME } from "../components/brand/mascotName";
 import { Bubble, Card, Item, Note, PageHead, Skeleton } from "../components/app/ui";
 import { btn, scoreTone } from "../components/app/styles";
+import ReviewCard from "../components/dashboard/ReviewCard";
 import { milestones, scoreTrend, skillSnapshot, thisWeek, todaysFocus } from "../components/dashboard/insights";
 import {
   FocusCard,
@@ -17,6 +18,7 @@ import {
   GoalRing,
   Milestones,
   PhraseBank,
+  BirthdayCard,
   ScoreTrend,
   SkillSnapshot,
   WeekStrip,
@@ -221,6 +223,12 @@ export default function Dashboard({ onNavigate, onStartPractice, onViewSession }
         right={<GoalRing done={todaySessions} goal={goal} onChange={handleGoal} loading={loading} />}
       />
 
+      {user.isBirthday && (
+        <Item>
+          <BirthdayCard name={firstName} />
+        </Item>
+      )}
+
       {showStart && (
         <Item>
           <GettingStarted
@@ -311,7 +319,7 @@ export default function Dashboard({ onNavigate, onStartPractice, onViewSession }
       {!loading && sessions.length > 0 && (
         <Item className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <SkillSnapshot snapshot={insights.snapshot} />
-          <ScoreTrend scores={insights.trend} onOpenProgress={() => onNavigate("progress")} />
+          <ScoreTrend points={insights.trend} onOpenProgress={() => onNavigate("progress")} />
         </Item>
       )}
 
@@ -457,6 +465,7 @@ export default function Dashboard({ onNavigate, onStartPractice, onViewSession }
 
         <div className="lg:col-span-5 flex flex-col gap-4">
           <PhraseBank phrases={phrases} />
+          <ReviewCard />
 
           <Card as="aside" className="p-5 sm:p-6 flex flex-col gap-4">
             <div className="flex items-center gap-3">

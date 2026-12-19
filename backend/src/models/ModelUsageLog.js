@@ -2,10 +2,10 @@ import mongoose from "mongoose";
 
 const modelUsageLogSchema = new mongoose.Schema(
   {
+    // Removed when the account is deleted. The counts stay, so the totals stay right.
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: true,
       index: true,
     },
 
@@ -50,7 +50,7 @@ const modelUsageLogSchema = new mongoose.Schema(
   }
 );
 
-modelUsageLogSchema.index({ provider: 1, model: 1, createdAt: -1 });
+modelUsageLogSchema.index({ createdAt: -1 });
 
 const ModelUsageLog = mongoose.model("ModelUsageLog", modelUsageLogSchema);
 

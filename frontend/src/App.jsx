@@ -11,12 +11,19 @@ import { useAuth } from "./context/useAuth";
 import Landing from "./pages/Landing";
 const Guides = lazy(() => import("./pages/Guides"));
 const Login = lazy(() => import("./pages/Login"));
+const Signup = lazy(() => import("./pages/Signup"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const Onboarding = lazy(() => import("./pages/Onboarding"));
+const BirthDate = lazy(() => import("./pages/BirthDate"));
+const Under18 = lazy(() => import("./pages/Under18"));
+const Profile = lazy(() => import("./pages/Profile"));
 const ConsentGate = lazy(() => import("./pages/ConsentGate"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Practice = lazy(() => import("./pages/Practice"));
 const Result = lazy(() => import("./pages/Result"));
 const Progress = lazy(() => import("./pages/Progress"));
 const Help = lazy(() => import("./pages/Help"));
+const Admin = lazy(() => import("./pages/admin/Admin"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 import Mascot from "./components/brand/Mascot";
 import { getPracticeSession } from "./services/practice.service";
@@ -26,7 +33,9 @@ const APP_PATHS = {
   practice: "/practice",
   progress: "/progress",
   help: "/help",
+  profile: "/profile",
   guides: "/guides",
+  admin: "/admin",
 };
 
 const DIFFICULTIES = ["easy", "medium", "hard", "roleplay"];
@@ -48,22 +57,29 @@ function FullScreenLoader({ label = "Warming up..." }) {
   );
 }
 
-const hasConsent = (user) => Boolean(user?.isAdultConfirmed && user?.privacyAcceptedAt);
-
-/** Signed-in area: sends guests to /login and unconsented users to the consent step. */
+/** Signed-in area: guests go to /login, then consent, date of birth and the welcome questions, in that order. */
 function RequireAuth({ children }) {
   const { user } = useAuth();
   const location = useLocation();
   if (!user) {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   }
-  if (!hasConsent(user)) {
+  if (user.needsConsent) {
     return <ConsentGate />;
+  }
+  if (!user.hasBirthDate) {
+    return <BirthDate />;
+  }
+  if (user.adultFrom) {
+    return <Under18 />;
+  }
+  if (!user.onboardedAt) {
+    return <Onboarding />;
   }
   return children;
 }
 
-/** Guest-only pages (login): signed-in users go straight to their dashboard. */
+/** Guest-only pages (login, sign-up, password reset): signed-in users go straight to their dashboard. */
 function GuestOnly({ children }) {
   const { user } = useAuth();
   const location = useLocation();
@@ -194,6 +210,11 @@ function GuidesRoute() {
   );
 }
 
+function ProfileRoute() {
+  const go = useAppNavigate();
+  return <Profile onNavigate={go} />;
+}
+
 function LoginRoute() {
   const navigate = useNavigate();
   return <Login onBack={() => navigate("/")} />;
@@ -228,6 +249,30 @@ function App() {
             <GuestOnly>
               <LoginRoute />
             </GuestOnly>
+          }
+        />
+        <Route
+          path="/signup"
+          element={
+            <GuestOnly>
+              <Signup />
+            </GuestOnly>
+          }
+        />
+        <Route
+          path="/forgot-password"
+          element={
+            <GuestOnly>
+              <ForgotPassword />
+            </GuestOnly>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <RequireAuth>
+              <ProfileRoute />
+            </RequireAuth>
           }
         />
         <Route
@@ -267,6 +312,14 @@ function App() {
           element={
             <RequireAuth>
               <HelpRoute />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/admin/*"
+          element={
+            <RequireAuth>
+              <Admin />
             </RequireAuth>
           }
         />

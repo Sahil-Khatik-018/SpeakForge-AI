@@ -1,10 +1,12 @@
 import { motion } from "motion/react";
-import { Home, LifeBuoy, LineChart, LogOut, Mic } from "lucide-react";
+import { Home, LifeBuoy, LineChart, LogOut, Mic, ShieldCheck } from "lucide-react";
 import Wordmark from "./brand/Wordmark";
+import Avatar from "./brand/Avatar";
 import Mascot from "./brand/Mascot";
 import { MASCOT_NAME } from "./brand/mascotName";
 import { ThemeButton } from "./landing/Nav";
 import { Stagger } from "./app/ui";
+import { btn } from "./app/styles";
 import usePageMeta from "../utils/usePageMeta";
 
 const NAV_ITEMS = [
@@ -14,43 +16,16 @@ const NAV_ITEMS = [
   { key: "help", label: "Help", icon: LifeBuoy },
 ];
 
-const PAGE_TITLES = { dashboard: "Home", practice: "Practice", result: "Your feedback", progress: "Progress", help: "Help" };
-
-const getInitials = (name, email) => {
-  if (typeof name === "string" && name.trim()) {
-    const parts = name.trim().split(/\s+/);
-    if (parts.length >= 2) {
-      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-    }
-    return parts[0].slice(0, 2).toUpperCase();
-  }
-  if (typeof email === "string" && email.trim()) {
-    return email.trim().slice(0, 2).toUpperCase();
-  }
-  return "SF";
-};
+const PAGE_TITLES = { dashboard: "Home", practice: "Practice", result: "Your feedback", progress: "Progress", help: "Help", profile: "Profile" };
 
 const isActiveKey = (activePage, key) =>
   activePage === key || (activePage === "result" && key === "dashboard");
 
-function Avatar({ user }) {
-  const initials = getInitials(user?.name, user?.email);
-  return user?.profilePicture ? (
-    <img
-      src={user.profilePicture}
-      alt={user.name || "Your profile"}
-      referrerPolicy="no-referrer"
-      className="w-8 h-8 rounded-full object-cover ring-1 ring-line"
-    />
-  ) : (
-    <span className="w-8 h-8 rounded-full bg-ember text-ink grid place-items-center font-label text-[12px] font-semibold">
-      {initials}
-    </span>
-  );
-}
-
+/** Page frame for the signed-in app. The admin panel passes its own `navItems` ({ key, label, icon, badge }). */
 export default function AppShell({
   activePage,
+  navItems = NAV_ITEMS,
+  title = PAGE_TITLES[activePage] || "Home",
   onNavigate,
   user,
   onLogout,
@@ -61,7 +36,7 @@ export default function AppShell({
   hideMobileHeader = false,
   children,
 }) {
-  usePageMeta({ title: PAGE_TITLES[activePage] || "Home", noindex: true });
+  usePageMeta({ title, noindex: true });
   return (
     <div className="grain min-h-screen flex bg-page text-fg">
       {/* Desktop sidebar */}
@@ -77,7 +52,7 @@ export default function AppShell({
           </button>
 
           <nav aria-label="Primary navigation" className="flex flex-col gap-1">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const active = isActiveKey(activePage, item.key);
               const Icon = item.icon;
               return (
@@ -102,7 +77,11 @@ export default function AppShell({
                   )}
                   <Icon size={18} strokeWidth={1.9} className="relative" />
                   <span className="relative">{item.label}</span>
-                  {active && <span className="relative ml-auto w-1.5 h-1.5 rounded-full bg-ember" />}
+                  {item.badge > 0 ? (
+                    <span className="relative ml-auto min-w-6 h-6 px-1.5 grid place-items-center rounded-full bg-ember text-ink text-[12px]">{item.badge}</span>
+                  ) : (
+                    active && <span className="relative ml-auto w-1.5 h-1.5 rounded-full bg-ember" />
+                  )}
                 </button>
               );
             })}
@@ -135,10 +114,23 @@ export default function AppShell({
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              {user?.isAdmin && navItems === NAV_ITEMS && (
+                <button type="button" onClick={() => onNavigate("admin")} className={btn.quiet}>
+                  <ShieldCheck size={16} /> Admin
+                </button>
+              )}
               <ThemeButton />
               {headerRight || (
                 <div className="flex items-center gap-2 pl-2 ml-1 border-l border-line">
-                  <Avatar user={user} />
+                  <button
+                    type="button"
+                    onClick={() => onNavigate("profile")}
+                    aria-label="Your profile"
+                    aria-current={activePage === "profile" ? "page" : undefined}
+                    className="rounded-full hover:opacity-80 transition-opacity"
+                  >
+                    <Avatar user={user} />
+                  </button>
                   <button
                     type="button"
                     onClick={onLogout}
@@ -168,7 +160,7 @@ export default function AppShell({
           aria-label="Mobile navigation"
           className="md:hidden fixed bottom-4 inset-x-4 z-30 h-16 p-1.5 rounded-full bg-ink/95 dark:bg-card/95 backdrop-blur-xl border border-ink-soft dark:border-line shadow-[0_18px_40px_-16px_rgba(22,19,15,0.55)] flex items-center"
         >
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const active = isActiveKey(activePage, item.key);
             const Icon = item.icon;
             return (
@@ -176,6 +168,7 @@ export default function AppShell({
                 key={item.key}
                 type="button"
                 onClick={() => onNavigate(item.key)}
+                aria-label={item.label}
                 aria-current={active ? "page" : undefined}
                 className={`relative flex-1 h-full rounded-full flex items-center justify-center gap-1.5 font-label text-[12.5px] font-medium transition-colors ${
                   active ? "text-ink" : "text-paper/60 dark:text-muted"
@@ -189,6 +182,7 @@ export default function AppShell({
                   />
                 )}
                 <Icon size={18} strokeWidth={2} className="relative" />
+                {item.badge > 0 && !active && <span className="absolute top-2 right-[calc(50%-16px)] w-2.5 h-2.5 rounded-full bg-ember" />}
                 {active && <span className="relative">{item.label}</span>}
               </button>
             );

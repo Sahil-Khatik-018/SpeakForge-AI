@@ -140,8 +140,4 @@ export const findAllowedPrompt = (promptText) => {
   return PROMPT_CATALOG.find((item) => item.prompt === trimmed) || null;
 };
 
-export const isValidPracticePrompt = (promptText) => {
-  return Boolean(findAllowedPrompt(promptText));
-};
-
 export default PROMPT_CATALOG;

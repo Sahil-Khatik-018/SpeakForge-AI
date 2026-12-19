@@ -78,6 +78,7 @@ const errorHandler = (err, req, res, _next) => {
     success: false,
     statusCode,
     message,
+    ...(safeToShow && err.field ? { field: err.field } : {}),
   });
 };
 

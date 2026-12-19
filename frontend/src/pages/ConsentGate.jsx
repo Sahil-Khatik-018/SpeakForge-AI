@@ -95,7 +95,7 @@ export default function ConsentGate() {
       title: "What we save",
       body:
         terms?.storagePolicy ||
-        "Your Google profile basics, practice prompts, text transcripts, and AI evaluation scores are stored for your history.",
+        "Your name, email, date of birth, answers to a few welcome questions, transcripts and scores. Your date of birth and optional phone number are encrypted.",
     },
     {
       icon: Cpu,
@@ -136,7 +136,7 @@ export default function ConsentGate() {
         </button>
       }
     >
-      <p className="font-mono text-[12px] uppercase tracking-[0.14em] text-muted">Step 1 of 1</p>
+      <p className="font-mono text-[12px] uppercase tracking-[0.14em] text-muted">Before you start</p>
       <h1 className="mt-3 font-serif text-[40px] sm:text-[52px] leading-[1] tracking-[-0.01em]">
         {firstName ? `${firstName}, here's` : "Here's"} how your <em className="text-ember">data</em> is handled.
       </h1>

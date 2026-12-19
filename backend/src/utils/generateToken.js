@@ -1,14 +1,10 @@
 import jwt from "jsonwebtoken";
 
-const generateToken = (userId) => {
-  return jwt.sign(
-    { id: userId },
-    process.env.JWT_SECRET,
-    {
-      algorithm: "HS256",
-      expiresIn: process.env.JWT_EXPIRES_IN,
-    }
-  );
-};
+// `v` must match user.tokenVersion, so raising that number signs the user out everywhere.
+const generateToken = (user) =>
+  jwt.sign({ id: user._id, v: user.tokenVersion }, process.env.JWT_SECRET, {
+    algorithm: "HS256",
+    expiresIn: process.env.JWT_EXPIRES_IN,
+  });
 
 export default generateToken;

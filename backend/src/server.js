@@ -10,6 +10,9 @@ const { getRedis, closeRedis } = await import('./config/redis.js');
 const PORT = process.env.PORT || 5000;
 
 await connectDB();
+// Older databases required a Google ID on every user. This brings the indexes in line with the model.
+const { default: User } = await import('./models/User.js');
+await User.syncIndexes();
 getRedis();
 
 const server = app.listen(PORT, () => {
