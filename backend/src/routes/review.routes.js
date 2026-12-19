@@ -1,5 +1,5 @@
 import express from "express";
-import { protect, requireConsent } from "../middleware/auth.middleware.js";
+import { protect, requireAdult, requireConsent } from "../middleware/auth.middleware.js";
 import { createRateLimiter } from "../middleware/rateLimiter.middleware.js";
 import {
   deleteMyReview,
@@ -18,8 +18,8 @@ const reviewWriteLimiter = createRateLimiter({
 });
 
 router.get("/public", getPublicReviews);
-router.get("/me", protect, requireConsent, getMyReview);
-router.post("/", protect, requireConsent, reviewWriteLimiter, upsertMyReview);
+router.get("/me", protect, requireConsent, requireAdult, getMyReview);
+router.post("/", protect, requireConsent, requireAdult, reviewWriteLimiter, upsertMyReview);
 router.delete("/me", protect, requireConsent, deleteMyReview);
 
 export default router;

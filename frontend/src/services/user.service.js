@@ -34,3 +34,14 @@ export const deleteMyAccount = async () => {
   const response = await api.delete("/user/me");
   return response.data;
 };
+
+export const getCurrentUser = async () => (await api.get("/user/me")).data;
+
+export const getMyProfile = async () => (await api.get("/user/profile")).data;
+
+export const saveBirthDate = async (birthDate) => (await api.post("/user/birth-date", { birthDate })).data;
+
+export const updateMyProfile = async (changes) => (await api.patch("/user/profile", changes)).data;
+
+export const changeMyPassword = async (currentPassword, newPassword) =>
+  (await api.put("/user/password", { currentPassword, newPassword })).data;

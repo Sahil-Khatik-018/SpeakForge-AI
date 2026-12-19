@@ -1,11 +1,70 @@
+import crypto from "node:crypto";
 import mongoose from "mongoose";
+import {
+  GOALS,
+  OCCUPATIONS,
+  STATES,
+} from "../constants/profileOptions.js";
+
+const selfScore = { type: Number, min: 1, max: 10 };
 
 const userSchema = new mongoose.Schema(
   {
+    // Only set for people who have signed in with Google.
     googleId: {
       type: String,
-      required: true,
       unique: true,
+      sparse: true,
+    },
+
+    // Only set for people who use a password. Never loaded unless a query asks for it.
+    passwordHash: {
+      type: String,
+      select: false,
+    },
+
+    // Raised when the password changes, which signs out every older session.
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
+
+    username: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
+
+    // Draws the generated avatar for people without a Google photo.
+    avatarSeed: {
+      type: String,
+      default: () => crypto.randomBytes(8).toString("hex"),
+    },
+
+    // Encrypted at rest (utils/crypto.js). Never store plain text here.
+    phoneEncrypted: { type: String, default: "" },
+    altEmailEncrypted: { type: String, default: "" },
+    birthDateEncrypted: { type: String, default: "" },
+
+    state: { type: String, enum: STATES },
+    city: { type: String, trim: true, maxlength: 60 },
+    occupation: { type: String, enum: OCCUPATIONS },
+    goal: { type: String, enum: GOALS },
+    selfUnderstanding: selfScore,
+    selfSpeaking: selfScore,
+    selfConfidence: selfScore,
+
+    // Set by an admin until payments exist. It does not change any limits yet.
+    plan: {
+      type: String,
+      enum: ["free", "pro"],
+      default: "free",
+    },
+
+    // Set once every onboarding question has been answered.
+    onboardedAt: {
+      type: Date,
+      default: null,
     },
 
     name: {

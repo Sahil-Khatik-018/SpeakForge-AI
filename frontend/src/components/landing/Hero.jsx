@@ -162,7 +162,7 @@ export default function Hero({ onGetStarted, onJump }) {
           transition={{ duration: 1, delay: 0.9 }}
           className="mt-5 font-label text-[13px] text-muted"
         >
-          Free to start · Sign in with Google · Your voice recording is never saved
+          Free to start · Your voice recording is never saved
         </motion.p>
       </div>
 

@@ -9,18 +9,9 @@ import Mascot from "../components/brand/Mascot";
 import { MASCOT_NAME } from "../components/brand/mascotName";
 import { Card, CountUp, Item, Note, PageHead, Skeleton } from "../components/app/ui";
 import { btn } from "../components/app/styles";
-import { EASE } from "../components/landing/ease";
-
-const formatShortDate = (iso) => {
-  try {
-    return new Date(iso).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-    });
-  } catch {
-    return "";
-  }
-};
+import BarChart from "../components/charts/BarChart";
+import LineChart from "../components/charts/LineChart";
+import { formatDateTime, formatDay } from "../utils/formatDate";
 
 const formatTotalDuration = (totalSeconds) => {
   const safe = Math.max(0, Math.round(totalSeconds));
@@ -29,25 +20,11 @@ const formatTotalDuration = (totalSeconds) => {
   return `${mins}m ${String(secs).padStart(2, "0")}s`;
 };
 
-// Generates smooth quadratic/cubic SVG path through (x, y) points.
-const buildSmoothPath = (pts) => {
-  if (!pts.length) return "";
-  if (pts.length === 1) return `M ${pts[0].x} ${pts[0].y}`;
-  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-  for (let i = 0; i < pts.length - 1; i += 1) {
-    const p0 = pts[i];
-    const p1 = pts[i + 1];
-    const midX = (p0.x + p1.x) / 2;
-    d += ` C ${midX.toFixed(1)} ${p0.y.toFixed(1)}, ${midX.toFixed(1)} ${p1.y.toFixed(
-      1
-    )}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
-  }
-  return d;
-};
+const quarters = (top) => [0, top / 4, top / 2, (top * 3) / 4, top];
 
-function ChartCard({ title, value, children, className = "" }) {
+function ChartCard({ title, value, children }) {
   return (
-    <Card className={`p-5 sm:p-6 flex flex-col gap-4 ${className}`}>
+    <Card className="p-5 sm:p-6 flex flex-col gap-4 min-w-0">
       <header className="flex items-baseline justify-between gap-3">
         <h2 className="font-serif text-[24px] leading-none text-fg">{title}</h2>
         {value !== undefined && <span className="font-mono text-[13px] text-muted tabular-nums">{value}</span>}
@@ -57,144 +34,10 @@ function ChartCard({ title, value, children, className = "" }) {
   );
 }
 
-function MetricLineChart({ title, toneClass, series, yTicks, maxY, unit = "" }) {
-  const width = 420;
-  const height = 185;
-  const pad = { top: 14, right: 16, bottom: 28, left: 36 };
-  const plotW = width - pad.left - pad.right;
-  const plotH = height - pad.top - pad.bottom;
-  const effectiveMax = Math.max(maxY, 1);
-
-  const coords = series.map((pt, idx) => {
-    const x = series.length === 1 ? pad.left + plotW / 2 : pad.left + (idx / (series.length - 1)) * plotW;
-    const clamped = Math.max(0, Math.min(effectiveMax, pt.value));
-    const y = pad.top + plotH - (clamped / effectiveMax) * plotH;
-    return { x, y, label: pt.label, value: pt.value };
-  });
-
-  const linePath = buildSmoothPath(coords);
-  const areaPath =
-    coords.length > 1
-      ? `${linePath} L ${coords[coords.length - 1].x} ${pad.top + plotH} L ${coords[0].x} ${pad.top + plotH} Z`
-      : "";
-  const last = series.length ? `${series[series.length - 1].value}${unit}` : undefined;
-
+function MetricCard({ title, toneClass, points, ticks, unit = "", width }) {
   return (
-    <ChartCard title={title} value={last}>
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title} className={`w-full h-auto overflow-visible ${toneClass}`}>
-        {yTicks.map((tick) => {
-          const y = pad.top + plotH - (tick / effectiveMax) * plotH;
-          return (
-            <g key={tick}>
-              <line x1={pad.left} y1={y} x2={width - pad.right} y2={y} className="stroke-line" strokeWidth="1" />
-              <text x={pad.left - 8} y={y + 4} textAnchor="end" className="fill-muted font-mono text-[10px]">
-                {tick}
-              </text>
-            </g>
-          );
-        })}
-
-        {coords.map((pt, idx) => {
-          const showLabel = coords.length <= 6 || idx === 0 || idx === coords.length - 1 || idx % Math.ceil(coords.length / 4) === 0;
-          return showLabel ? (
-            <text key={idx} x={pt.x} y={height - 6} textAnchor="middle" className="fill-muted font-mono text-[10px]">
-              {pt.label}
-            </text>
-          ) : null;
-        })}
-
-        {areaPath && (
-          <motion.path d={areaPath} fill="currentColor" initial={{ opacity: 0 }} animate={{ opacity: 0.06 }} transition={{ duration: 0.8, delay: 1.1 }} />
-        )}
-        {linePath && (
-          <motion.path
-            d={linePath}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            initial={{ pathLength: 0 }}
-            animate={{ pathLength: 1 }}
-            transition={{ duration: 1.3, ease: EASE }}
-          />
-        )}
-        {coords.map((pt, idx) => (
-          <motion.circle
-            key={idx}
-            cx={pt.x}
-            cy={pt.y}
-            r="4"
-            fill="currentColor"
-            className="stroke-card"
-            strokeWidth="2"
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ delay: 0.4 + idx * 0.06 }}
-            style={{ transformOrigin: `${pt.x}px ${pt.y}px`, transformBox: "view-box" }}
-          >
-            <title>{`${pt.label}: ${pt.value}${unit}`}</title>
-          </motion.circle>
-        ))}
-      </svg>
-    </ChartCard>
-  );
-}
-
-function PracticeMinutesBarChart({ daySeries }) {
-  const width = 480;
-  const height = 185;
-  const pad = { top: 14, right: 16, bottom: 28, left: 36 };
-  const plotW = width - pad.left - pad.right;
-  const plotH = height - pad.top - pad.bottom;
-
-  const rawMax = Math.max(...daySeries.map((d) => d.minutes), 2);
-  const maxY = Math.max(4, Math.ceil(rawMax / 2) * 2);
-  const ticks = [0, maxY / 4, maxY / 2, (maxY * 3) / 4, maxY].map((v) => Number(v.toFixed(1).replace(/\.0$/, "")));
-  const barWidth = Math.min(22, Math.max(8, plotW / Math.max(daySeries.length * 2, 1)));
-
-  return (
-    <ChartCard title="Minutes spoken" value="by day">
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Minutes spoken by day" className="w-full h-auto overflow-visible">
-        {ticks.map((tick) => {
-          const y = pad.top + plotH - (tick / maxY) * plotH;
-          return (
-            <g key={tick}>
-              <line x1={pad.left} y1={y} x2={width - pad.right} y2={y} className="stroke-line" strokeWidth="1" />
-              <text x={pad.left - 8} y={y + 4} textAnchor="end" className="fill-muted font-mono text-[10px]">
-                {tick}m
-              </text>
-            </g>
-          );
-        })}
-
-        {daySeries.map((d, idx) => {
-          const slotW = plotW / Math.max(daySeries.length, 1);
-          const cx = pad.left + slotW * idx + slotW / 2;
-          const barH = Math.max(4, (d.minutes / maxY) * plotH);
-          const y = pad.top + plotH - barH;
-          const showLabel = daySeries.length <= 7 || idx === 0 || idx === daySeries.length - 1 || idx % Math.ceil(daySeries.length / 5) === 0;
-          return (
-            <g key={d.label}>
-              <motion.rect
-                x={cx - barWidth / 2}
-                width={barWidth}
-                rx="5"
-                className="fill-ember"
-                initial={{ y: pad.top + plotH, height: 0 }}
-                animate={{ y, height: barH }}
-                transition={{ duration: 0.9, ease: EASE, delay: idx * 0.05 }}
-              >
-                <title>{`${d.label}: ${d.minutes.toFixed(1)} min`}</title>
-              </motion.rect>
-              {showLabel && (
-                <text x={cx} y={height - 6} textAnchor="middle" className="fill-muted font-mono text-[10px]">
-                  {d.label}
-                </text>
-              )}
-            </g>
-          );
-        })}
-      </svg>
+    <ChartCard title={title} value={`${points[points.length - 1].value}${unit}`}>
+      <LineChart label={title} toneClass={toneClass} points={points} ticks={ticks} width={width} />
     </ChartCard>
   );
 }
@@ -255,40 +98,31 @@ export default function Progress({ onNavigate, onStartPractice }) {
       ? Math.round(wpmValues.reduce((a, b) => a + b, 0) / wpmValues.length)
       : 0;
 
-    // Group minutes by short calendar date
     const byDay = new Map();
     for (const s of ordered) {
-      const label = formatShortDate(s.createdAt) || "Session";
-      const secs =
-        Number(s.durationSeconds) ||
-        Number(s.speechMetrics?.spokenDurationSeconds) ||
-        0;
-      byDay.set(label, (byDay.get(label) || 0) + secs / 60);
+      const day = byDay.get(formatDay(s.createdAt)) || { seconds: 0, answers: 0 };
+      day.seconds += Number(s.durationSeconds) || Number(s.speechMetrics?.spokenDurationSeconds) || 0;
+      day.answers += 1;
+      byDay.set(formatDay(s.createdAt), day);
     }
-    const daySeries = [...byDay.entries()].map(([label, minutes]) => ({
+    const days = [...byDay].map(([label, day]) => ({
+      key: label,
       label,
-      minutes,
+      title: label,
+      values: [day.seconds / 60],
+      rows: [
+        { name: "spoken", value: formatTotalDuration(day.seconds) },
+        { name: day.answers === 1 ? "answer" : "answers", value: day.answers },
+      ],
     }));
 
-    const wpmSeries = recent.map((s) => ({
-      label: formatShortDate(s.createdAt),
-      value: Math.round(Number(s.speechMetrics?.wordsPerMinute) || 0),
-    }));
-
-    const scoreSeries = recent.map((s) => ({
-      label: formatShortDate(s.createdAt),
-      value: Math.round(Number(s.evaluation?.overallScore) || 0),
-    }));
-
-    const claritySeries = recent.map((s) => ({
-      label: formatShortDate(s.createdAt),
-      value: Math.round(Number(s.evaluation?.clarity) || 0),
-    }));
-
-    const fillerSeries = recent.map((s) => ({
-      label: formatShortDate(s.createdAt),
-      value: Number(s.evaluation?.fillerWordCount) || 0,
-    }));
+    const toPoints = (name, read) =>
+      recent.map((s) => {
+        const value = Math.round(Number(read(s)) || 0);
+        return { key: s._id, label: formatDay(s.createdAt), title: formatDateTime(s.createdAt), value, rows: [{ name, value }] };
+      });
+    const pace = toPoints("wpm", (s) => s.speechMetrics?.wordsPerMinute);
+    const fillers = toPoints("filler words", (s) => s.evaluation?.fillerWordCount);
 
     const fillerTally = new Map();
     for (const s of ordered) {
@@ -302,24 +136,21 @@ export default function Progress({ onNavigate, onStartPractice }) {
       .sort((a, b) => b[1] - a[1])
       .slice(0, 4);
 
-    const maxWpm = Math.max(160, ...wpmSeries.map((d) => d.value));
-    const wpmMaxRounded = Math.ceil(maxWpm / 40) * 40;
-    const fillerMax = Math.max(
-      10,
-      Math.ceil(Math.max(0, ...fillerSeries.map((d) => d.value)) / 5) * 5
-    );
+    // Axis tops rounded up so that every tick is a whole number.
+    const paceTop = Math.max(160, Math.ceil(Math.max(0, ...pace.map((p) => p.value)) / 40) * 40);
+    const fillerTop = Math.max(8, Math.ceil(Math.max(0, ...fillers.map((p) => p.value)) / 4) * 4);
 
     return {
       totalDurationSec,
       avgWpm,
-      daySeries,
-      wpmSeries,
-      scoreSeries,
-      claritySeries,
-      fillerSeries,
       topFillers,
-      wpmMaxRounded,
-      fillerMax,
+      days,
+      pace,
+      paceTicks: quarters(paceTop),
+      score: toPoints("score", (s) => s.evaluation?.overallScore),
+      clarity: toPoints("clarity", (s) => s.evaluation?.clarity),
+      fillers,
+      fillerTicks: quarters(fillerTop),
     };
   }, [sessions]);
 
@@ -390,27 +221,16 @@ export default function Progress({ onNavigate, onStartPractice }) {
       ) : (
         <>
           <Item className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <PracticeMinutesBarChart daySeries={analytics.daySeries} />
-            <MetricLineChart
-              title="Pace"
-              toneClass="text-fg"
-              series={analytics.wpmSeries}
-              yTicks={[0, analytics.wpmMaxRounded * 0.25, analytics.wpmMaxRounded * 0.5, analytics.wpmMaxRounded * 0.75, analytics.wpmMaxRounded]}
-              maxY={analytics.wpmMaxRounded}
-              unit=" wpm"
-            />
+            <ChartCard title="Minutes spoken" value="by day">
+              <BarChart bars={analytics.days} unit="m" />
+            </ChartCard>
+            <MetricCard title="Pace" toneClass="text-fg" points={analytics.pace} ticks={analytics.paceTicks} unit=" wpm" />
           </Item>
 
           <Item className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <MetricLineChart title="Score" toneClass="text-ember" series={analytics.scoreSeries} yTicks={[0, 25, 50, 75, 100]} maxY={100} />
-            <MetricLineChart title="Clarity" toneClass="text-sage dark:text-[#7fc4a8]" series={analytics.claritySeries} yTicks={[0, 25, 50, 75, 100]} maxY={100} />
-            <MetricLineChart
-              title="Fillers"
-              toneClass="text-[#b8860b] dark:text-sun"
-              series={analytics.fillerSeries}
-              yTicks={[0, Math.round(analytics.fillerMax * 0.3), Math.round(analytics.fillerMax * 0.6), analytics.fillerMax]}
-              maxY={analytics.fillerMax}
-            />
+            <MetricCard title="Score" toneClass="text-ember" points={analytics.score} ticks={quarters(100)} width={280} />
+            <MetricCard title="Clarity" toneClass="text-sage dark:text-[#7fc4a8]" points={analytics.clarity} ticks={quarters(100)} width={280} />
+            <MetricCard title="Fillers" toneClass="text-[#b8860b] dark:text-sun" points={analytics.fillers} ticks={analytics.fillerTicks} width={280} />
           </Item>
 
           <Item>

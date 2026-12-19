@@ -16,13 +16,6 @@ const appReviewSchema = new mongoose.Schema(
       max: 5,
     },
 
-    roleLabel: {
-      type: String,
-      trim: true,
-      maxlength: 60,
-      default: "Learner",
-    },
-
     comment: {
       type: String,
       required: true,

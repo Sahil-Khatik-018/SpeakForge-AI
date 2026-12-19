@@ -96,7 +96,7 @@ function TermsModal({ open, onClose, terms }) {
               </li>
               <li>
                 {terms?.storagePolicy ||
-                  "Only your Google account basics, speaking prompts, transcripts, and evaluation scores are stored."}
+                  "Only your account details, answers to the welcome questions, transcripts and scores are stored."}
               </li>
               <li>{terms?.agePolicy || "SpeakForge is intended strictly for adult users aged 18 and older."}</li>
             </ul>

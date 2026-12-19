@@ -1,5 +1,7 @@
 # SpeakForge AI — V1 Setup & Implementation Notes
 
+> **Old notes, kept for history.** Accounts, routing, streaks, security and setup have changed since. Use [README.md](./README.md).
+
 This document describes what was actually implemented for V1 and how to run
 it. The root `README.md` and `docs/` folder describe an earlier product-design
 phase (daily streaks, a Challenges collection, React Router, Tailwind, OpenAI

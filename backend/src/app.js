@@ -13,6 +13,7 @@ import userRoutes from "./routes/user.routes.js";
 import practiceRoutes from "./routes/practice.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
 import contactRoutes from "./routes/contact.routes.js";
+import adminRoutes from "./routes/admin.routes.js";
 import reviewRoutes from "./routes/review.routes.js";
 
 const app = express();
@@ -81,6 +82,7 @@ app.use("/api/practice", practiceRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/contact", contactRoutes);
 app.use("/api/reviews", reviewRoutes);
+app.use("/api/admin", adminRoutes);
 
 // Unknown API routes get a clean 404 instead of Express's HTML page.
 app.use((req, res) => {
