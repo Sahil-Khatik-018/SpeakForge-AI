@@ -169,7 +169,8 @@ const requestGemini = async (model, apiKey, prompt, transcript, options = {}) =>
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify(requestBody),
-    signal: AbortSignal.timeout(20000),
+    // Writing the feedback twice (English and another language) takes longer.
+    signal: AbortSignal.timeout(options.languageName ? 35000 : 20000),
   });
 
   return response;

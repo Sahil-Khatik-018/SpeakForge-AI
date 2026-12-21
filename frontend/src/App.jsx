@@ -178,6 +178,8 @@ function ResultRoute({ lastSession, onSession }) {
 
   return (
     <Result
+      // A different answer starts fresh, so its language and card choices don't carry over.
+      key={session?._id}
       session={session}
       onNavigate={go}
       onPracticeAgain={() => navigate(`/practice?level=${session?.difficulty || "easy"}`)}

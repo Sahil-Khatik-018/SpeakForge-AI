@@ -81,7 +81,7 @@ const renderHighlightedTranscript = (transcript, fillerWords) => {
 
 function ListCard({ title, items, icon: Icon, iconClass, delay = 0, lang }) {
   return (
-    <Card lang={lang} className="h-full p-6 flex flex-col gap-4">
+    <Card className="h-full p-6 flex flex-col gap-4">
       <div className="flex items-center gap-3">
         <span className={`w-9 h-9 rounded-full grid place-items-center ${iconClass}`}>
           <Icon size={17} />
@@ -91,7 +91,7 @@ function ListCard({ title, items, icon: Icon, iconClass, delay = 0, lang }) {
       {items.length === 0 ? (
         <p className="font-body text-[14px] text-muted">Nothing to add here.</p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul lang={lang} className="flex flex-col gap-3">
           {items.map((item, idx) => (
             <motion.li
               key={idx}
@@ -114,11 +114,29 @@ function ListCard({ title, items, icon: Icon, iconClass, delay = 0, lang }) {
 function ShareCardDialog({ file, score, onClose }) {
   const [url] = useState(() => URL.createObjectURL(file));
   const closeRef = useRef(null);
+  const dialogRef = useRef(null);
   const canShare = Boolean(navigator.canShare?.({ files: [file] }));
 
   useEffect(() => {
     closeRef.current?.focus();
-    const onKey = (e) => e.key === "Escape" && onClose();
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+      if (e.key !== "Tab" || !dialogRef.current) return;
+      // Keep Tab inside the preview while it is open.
+      const items = dialogRef.current.querySelectorAll("button, a[href]");
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      } else if (!dialogRef.current.contains(document.activeElement)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
@@ -137,6 +155,7 @@ function ShareCardDialog({ file, score, onClose }) {
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/70 p-4" onClick={onClose}>
       <motion.div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Your score card"
