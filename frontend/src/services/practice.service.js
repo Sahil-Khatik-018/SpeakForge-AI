@@ -1,8 +1,8 @@
 import api from "./api.js";
 
-export const getPracticePrompt = async (difficulty = "easy") => {
+export const getPracticePrompt = async (difficulty = "easy", track = "general") => {
   const response = await api.get("/practice/prompt", {
-    params: { difficulty },
+    params: { difficulty, track },
   });
   return response.data;
 };
@@ -48,6 +48,9 @@ export const getPracticeHistory = async (page = 1, limit = 10) => {
   });
   return response.data;
 };
+
+export const translatePracticeFeedback = async (sessionId, language) =>
+  (await api.post(`/practice/${sessionId}/translate`, { language })).data.translation;
 
 export const getPracticeSession = async (sessionId) => {
   const response = await api.get(`/practice/${sessionId}`);

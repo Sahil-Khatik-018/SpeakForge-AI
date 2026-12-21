@@ -18,9 +18,11 @@ export const acceptConsent = async ({
   return response.data;
 };
 
-export const exportMyData = async () => {
-  const response = await api.get("/user/export", { responseType: "blob" });
-  const blobUrl = URL.createObjectURL(response.data);
+export const getMyData = async () => (await api.get("/user/export")).data;
+
+/** Saves the data that is already on screen as a JSON file. */
+export const saveDataFile = (data) => {
+  const blobUrl = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = blobUrl;
   link.download = "speakforge-my-data.json";

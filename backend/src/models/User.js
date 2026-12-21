@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import mongoose from "mongoose";
 import {
+  FEEDBACK_LANGUAGES,
   GOALS,
   OCCUPATIONS,
   STATES,
@@ -50,6 +51,8 @@ const userSchema = new mongoose.Schema(
     city: { type: String, trim: true, maxlength: 60 },
     occupation: { type: String, enum: OCCUPATIONS },
     goal: { type: String, enum: GOALS },
+    // Feedback is also written in this language. "en" means English only.
+    feedbackLanguage: { type: String, enum: ["en", ...Object.keys(FEEDBACK_LANGUAGES)], default: "en" },
     selfUnderstanding: selfScore,
     selfSpeaking: selfScore,
     selfConfidence: selfScore,

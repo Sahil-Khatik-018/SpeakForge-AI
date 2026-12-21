@@ -123,7 +123,7 @@ function RecentCalls() {
         {(call) => (
           <div key={call._id} className="flex flex-wrap items-center gap-x-6 gap-y-1 rounded-2xl border border-line bg-card px-5 py-3.5 font-body text-[13px] text-muted">
             <p className="flex-1 min-w-52">
-              <span className="block font-medium text-[15px] text-fg">{call.stage === "stt" ? "Voice to text" : "Feedback"}</span>
+              <span className="block font-medium text-[15px] text-fg">{call.stage === "stt" ? "Voice to text" : call.stage === "translation" ? "Translation" : "Feedback"}</span>
               {call.model} · {call.userId ? <Link to={`/admin/users/${call.userId._id}`} className="underline underline-offset-4">{call.userId.name}</Link> : "Deleted user"}
             </p>
             <p className="tabular-nums">

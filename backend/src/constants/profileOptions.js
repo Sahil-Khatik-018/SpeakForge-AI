@@ -4,6 +4,15 @@ export const OCCUPATIONS = ["student", "fresher", "working", "business", "homema
 
 export const GOALS = ["campus", "job", "work", "studies", "confidence"];
 
+// Languages feedback can be shown in, besides English (the default).
+export const FEEDBACK_LANGUAGES = {
+  hi: "Hindi",
+  mr: "Marathi",
+  bn: "Bengali",
+  ta: "Tamil",
+  te: "Telugu",
+};
+
 export const STATES = [
   "Andaman and Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chandigarh",
   "Chhattisgarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Goa", "Gujarat", "Haryana",

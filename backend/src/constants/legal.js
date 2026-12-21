@@ -63,6 +63,7 @@ export const sanitizeUser = (user) => {
     termsAcceptedVersion: user.termsAcceptedVersion || null,
     privacyAcceptedAt: user.privacyAcceptedAt || null,
     speakingLevel: user.speakingLevel || "beginner",
+    feedbackLanguage: user.feedbackLanguage || "en",
     currentStreak: Number(user.currentStreak) || 0,
     longestStreak: Number(user.longestStreak) || 0,
     lastPracticeDayKey: user.lastPracticeDayKey || null,

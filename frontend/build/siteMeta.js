@@ -2,7 +2,7 @@
 // It runs only for production builds, because Vite's dev server needs inline scripts.
 
 const PUBLIC_PAGES = ["/", "/guides"];
-const PRIVATE_PREFIXES = ["/dashboard", "/practice", "/result", "/progress", "/help", "/profile", "/login", "/signup", "/forgot-password"];
+const PRIVATE_PREFIXES = ["/dashboard", "/practice", "/result", "/progress", "/help", "/profile", "/my-data", "/login", "/signup", "/forgot-password"];
 
 const originOf = (url) => {
   try {

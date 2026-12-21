@@ -59,10 +59,10 @@
   --spacing-section: 48px;
   --spacing-page-margin: 24px;
 
-  --font-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --font-serif: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
-  --font-headline: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-headline: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --font-title: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-body: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-label: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -190,6 +190,14 @@
 
   body {
     font-family: var(--font-body);
+  }
+
+  /* Bold headings. The font is wider than body text, so it is drawn a little smaller to fit the same space. */
+  .font-serif,
+  .font-display,
+  .font-headline {
+    font-size-adjust: 0.43;
+    letter-spacing: -0.02em;
   }
 
   ::selection {

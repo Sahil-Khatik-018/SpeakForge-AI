@@ -1,5 +1,6 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { motion } from "motion/react";
+import { Eye, EyeOff } from "lucide-react";
 import { field } from "./styles";
 import { STATES } from "../../utils/profileOptions";
 
@@ -13,20 +14,23 @@ function FieldError({ id, children }) {
 }
 
 /** Labelled input with its error message directly underneath. */
-export function TextField({ label, error, hint, className = "", ...input }) {
+export function TextField({ label, error, hint, action, className = "", ...input }) {
   const id = useId();
   return (
     <div className={`flex flex-col gap-2 ${className}`}>
       <label htmlFor={id} className="font-label text-[13px] text-fg">
         {label}
       </label>
-      <input
-        id={id}
-        className={`${field} ${error ? "border-error" : ""}`}
-        aria-invalid={Boolean(error)}
-        aria-describedby={error || hint ? `${id}-note` : undefined}
-        {...input}
-      />
+      <div className="relative">
+        <input
+          id={id}
+          className={`${field} w-full ${action ? "pr-12" : ""} ${error ? "border-error" : ""}`}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error || hint ? `${id}-note` : undefined}
+          {...input}
+        />
+        {action}
+      </div>
       {error ? (
         <FieldError id={`${id}-note`}>{error}</FieldError>
       ) : (
@@ -37,6 +41,33 @@ export function TextField({ label, error, hint, className = "", ...input }) {
         )
       )}
     </div>
+  );
+}
+
+/** Password input with a show/hide button. `onVisibleChange` lets the page react, e.g. Bolu closes his eyes. */
+export function PasswordField({ onVisibleChange, ...props }) {
+  const [shown, setShown] = useState(false);
+  const toggle = () => {
+    setShown(!shown);
+    onVisibleChange?.(!shown);
+  };
+  return (
+    <TextField
+      {...props}
+      type={shown ? "text" : "password"}
+      autoCapitalize="none"
+      spellCheck={false}
+      action={
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={shown ? "Hide password" : "Show password"}
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full grid place-items-center text-muted hover:text-fg hover:bg-card-2 transition-colors"
+        >
+          {shown ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+      }
+    />
   );
 }
 

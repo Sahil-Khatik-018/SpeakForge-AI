@@ -1,7 +1,7 @@
 import asyncHandler from "../middleware/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import PracticeSession from "../models/PracticeSession.js";
-import { findAllowedPrompt } from "../data/practicePrompts.js";
+import { findAllowedPrompt, TRACKS } from "../data/practicePrompts.js";
 import { verifyAudioMagicBytes } from "../middleware/upload.middleware.js";
 import { DIFFICULTY_LEVELS, getUnlockedLevels } from "../utils/progression.js";
 import { getDailyPracticeLimit, getStartOfUtcDay, releaseDailySlot, reserveDailySlot } from "../utils/quota.js";
@@ -11,6 +11,7 @@ import {
   getPracticeSessionById,
   processPracticeSubmission,
   ratePracticeFeedback,
+  translateSessionFeedback,
 } from "../services/practice.service.js";
 
 const MIN_AUDIO_BYTES = 1000;
@@ -51,7 +52,12 @@ export const getPrompt = asyncHandler(async (req, res) => {
     );
   }
 
-  const promptObj = getPracticePrompt(difficulty);
+  const track = req.query.track === undefined ? "general" : req.query.track;
+  if (!TRACKS.includes(track)) {
+    throw new ApiError(400, "Unsupported question type.");
+  }
+
+  const promptObj = getPracticePrompt(difficulty, track);
 
   res.status(200).json({
     success: true,
@@ -60,6 +66,7 @@ export const getPrompt = asyncHandler(async (req, res) => {
     difficulty: promptObj.difficulty,
     category: promptObj.category,
     roleplayContext: promptObj.roleplayContext,
+    track: promptObj.track,
   });
 });
 
@@ -179,6 +186,11 @@ export const getSessionById = asyncHandler(async (req, res) => {
     message: "Practice session retrieved.",
     session,
   });
+});
+
+export const translateFeedback = asyncHandler(async (req, res) => {
+  const translation = await translateSessionFeedback(req.params.id, req.user._id, req.body.language);
+  res.status(200).json({ success: true, translation });
 });
 
 export const submitFeedbackRating = asyncHandler(async (req, res) => {

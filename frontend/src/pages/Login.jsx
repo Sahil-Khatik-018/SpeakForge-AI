@@ -7,7 +7,7 @@ import { useAuth } from "../context/useAuth";
 import { useTheme } from "../context/useTheme";
 import { passwordLogin } from "../services/auth.service";
 import AuthLayout from "../components/AuthLayout";
-import { TextField } from "../components/app/form";
+import { PasswordField, TextField } from "../components/app/form";
 import { btn } from "../components/app/styles";
 import { readFormError } from "../utils/formError";
 import usePageMeta from "../utils/usePageMeta";
@@ -20,6 +20,7 @@ export default function Login({ onBack }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [signingIn, setSigningIn] = useState(false);
+  const [showingPassword, setShowingPassword] = useState(false);
 
   const handleSuccess = async (credentialResponse) => {
     setError("");
@@ -59,7 +60,7 @@ export default function Login({ onBack }) {
 
   return (
     <AuthLayout
-      mood={signingIn ? "thinking" : error ? "cheer" : "wave"}
+      mood={signingIn ? "thinking" : showingPassword ? "sleepy" : error ? "cheer" : "wave"}
       panelTitle={
         <>
           Good to see you. <em className="text-ember">Ready to talk?</em>
@@ -93,9 +94,9 @@ export default function Login({ onBack }) {
           value={identifier}
           onChange={(e) => setIdentifier(e.target.value)}
         />
-        <TextField
+        <PasswordField
           label="Password"
-          type="password"
+          onVisibleChange={setShowingPassword}
           autoComplete="current-password"
           required
           maxLength={128}
