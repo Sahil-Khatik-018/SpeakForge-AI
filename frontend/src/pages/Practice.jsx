@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Loader2, Mic, Pause, Play, RefreshCw, RotateCcw, Square } from "lucide-react";
 import Mascot from "../components/brand/Mascot";
 import { MASCOT_NAME } from "../components/brand/mascotName";
-import { Card, Item, Note } from "../components/app/ui";
+import { Card, Item, Note, Skeleton } from "../components/app/ui";
 import { btn } from "../components/app/styles";
 import { EASE } from "../components/landing/ease";
 import {
@@ -39,6 +39,19 @@ const pickSupportedMimeType = () => {
   return "";
 };
 
+// Kinds of job the questions can be about. Values match TRACKS in the backend.
+const TRACKS = [
+  { value: "general", label: "General" },
+  { value: "it", label: "IT" },
+  { value: "sales", label: "Sales" },
+  { value: "support", label: "Customer support" },
+];
+const TRACK_KEY = "speakforge-track";
+const savedTrack = () => {
+  const value = localStorage.getItem(TRACK_KEY);
+  return TRACKS.some((t) => t.value === value) ? value : "general";
+};
+
 export default function Practice({
   difficulty = "easy",
   onNavigate,
@@ -52,6 +65,7 @@ export default function Practice({
     category: "Speaking",
   });
   const [loadingPrompt, setLoadingPrompt] = useState(true);
+  const [track, setTrack] = useState(savedTrack);
   const [error, setError] = useState("");
 
   const [status, setStatus] = useState("idle"); // idle | recording | paused | review | submitting
@@ -111,7 +125,7 @@ export default function Practice({
     setLoadingPrompt(true);
     setError("");
     try {
-      const res = await getPracticePrompt(difficulty);
+      const res = await getPracticePrompt(difficulty, track);
       setPromptData({
         prompt: res.prompt || "",
         difficulty: res.difficulty || difficulty || "easy",
@@ -125,7 +139,7 @@ export default function Practice({
     } finally {
       setLoadingPrompt(false);
     }
-  }, [difficulty]);
+  }, [difficulty, track]);
 
   useEffect(() => {
     fetchPrompt();
@@ -292,6 +306,13 @@ export default function Practice({
     await fetchPrompt();
   };
 
+  const handleTrack = (value) => {
+    if (busy || value === track) return;
+    handleRetake();
+    localStorage.setItem(TRACK_KEY, value);
+    setTrack(value);
+  };
+
   const togglePreviewPlayback = () => {
     const el = audioElRef.current;
     if (!el || !audioUrl) return;
@@ -417,6 +438,25 @@ export default function Practice({
             </button>
           </div>
 
+          <div role="radiogroup" aria-label="Questions for" className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 font-label text-[13px] text-muted">Questions for</span>
+            {TRACKS.map((t) => (
+              <button
+                key={t.value}
+                type="button"
+                role="radio"
+                aria-checked={track === t.value}
+                disabled={busy}
+                onClick={() => handleTrack(t.value)}
+                className={`h-8 px-3 rounded-full font-label text-[13px] transition-colors disabled:opacity-50 ${
+                  track === t.value ? "bg-invert text-on-invert" : "border border-line text-fg hover:border-fg/40"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
           <AnimatePresence mode="wait">
             <motion.h1
               key={loadingPrompt ? "loading" : promptData.prompt}
@@ -426,7 +466,14 @@ export default function Practice({
               transition={{ duration: 0.5, ease: EASE }}
               className="font-serif text-[30px] sm:text-[42px] leading-[1.08] tracking-[-0.01em] text-fg text-balance"
             >
-              {loadingPrompt ? <span className="text-muted">Picking a question for you…</span> : <>&ldquo;{promptData.prompt}&rdquo;</>}
+              {loadingPrompt ? (
+                <span role="status" aria-label="Picking a question for you" className="flex flex-col gap-3 py-1">
+                  <Skeleton className="h-8 sm:h-10 w-full" />
+                  <Skeleton className="h-8 sm:h-10 w-2/3" />
+                </span>
+              ) : (
+                <>&ldquo;{promptData.prompt}&rdquo;</>
+              )}
             </motion.h1>
           </AnimatePresence>
         </Card>

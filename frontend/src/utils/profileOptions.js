@@ -17,6 +17,16 @@ export const GOALS = [
   { value: "confidence", label: "Everyday confidence" },
 ];
 
+// Languages feedback can also be shown in. Keep in step with FEEDBACK_LANGUAGES in the backend.
+export const FEEDBACK_LANGUAGES = [
+  { value: "en", label: "English", native: "English" },
+  { value: "hi", label: "हिन्दी · Hindi", native: "हिन्दी" },
+  { value: "mr", label: "मराठी · Marathi", native: "मराठी" },
+  { value: "bn", label: "বাংলা · Bengali", native: "বাংলা" },
+  { value: "ta", label: "தமிழ் · Tamil", native: "தமிழ்" },
+  { value: "te", label: "తెలుగు · Telugu", native: "తెలుగు" },
+];
+
 export const SELF_RATINGS = [
   { field: "selfUnderstanding", label: "Understanding English", low: "I get lost", high: "I follow everything" },
   { field: "selfSpeaking", label: "Speaking English", low: "I barely speak", high: "I speak freely" },

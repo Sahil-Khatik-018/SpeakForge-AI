@@ -17,7 +17,7 @@ const modelUsageLogSchema = new mongoose.Schema(
 
     stage: {
       type: String,
-      enum: ["stt", "evaluation"],
+      enum: ["stt", "evaluation", "translation"],
       required: true,
     },
 

@@ -21,5 +21,6 @@ export const privateProfile = (user) => {
     selfUnderstanding: user.selfUnderstanding ?? null,
     selfSpeaking: user.selfSpeaking ?? null,
     selfConfidence: user.selfConfidence ?? null,
+    feedbackLanguage: user.feedbackLanguage || "en",
   };
 };

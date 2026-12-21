@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { FEEDBACK_LANGUAGES } from "../constants/profileOptions.js";
 
 const evaluationSchema = new mongoose.Schema(
   {
@@ -14,6 +15,18 @@ const evaluationSchema = new mongoose.Schema(
     weaknesses: { type: [String], default: [] },
     suggestions: { type: [String], default: [] },
     summary: { type: String, required: true },
+  },
+  { _id: false }
+);
+
+// The written feedback again in another language. One entry per language.
+const translationSchema = new mongoose.Schema(
+  {
+    language: { type: String, enum: Object.keys(FEEDBACK_LANGUAGES), required: true },
+    summary: { type: String, required: true },
+    strengths: { type: [String], default: [] },
+    weaknesses: { type: [String], default: [] },
+    suggestions: { type: [String], default: [] },
   },
   { _id: false }
 );
@@ -59,6 +72,11 @@ const practiceSessionSchema = new mongoose.Schema(
     evaluation: {
       type: evaluationSchema,
       required: true,
+    },
+
+    translations: {
+      type: [translationSchema],
+      default: [],
     },
 
     speechMetrics: {

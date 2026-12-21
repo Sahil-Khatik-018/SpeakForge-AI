@@ -17,6 +17,7 @@ const Onboarding = lazy(() => import("./pages/Onboarding"));
 const BirthDate = lazy(() => import("./pages/BirthDate"));
 const Under18 = lazy(() => import("./pages/Under18"));
 const Profile = lazy(() => import("./pages/Profile"));
+const MyData = lazy(() => import("./pages/MyData"));
 const ConsentGate = lazy(() => import("./pages/ConsentGate"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Practice = lazy(() => import("./pages/Practice"));
@@ -25,7 +26,7 @@ const Progress = lazy(() => import("./pages/Progress"));
 const Help = lazy(() => import("./pages/Help"));
 const Admin = lazy(() => import("./pages/admin/Admin"));
 const NotFound = lazy(() => import("./pages/NotFound"));
-import Mascot from "./components/brand/Mascot";
+import { Skeleton } from "./components/app/ui";
 import { getPracticeSession } from "./services/practice.service";
 
 const APP_PATHS = {
@@ -48,11 +49,28 @@ function ScrollToTop() {
   return null;
 }
 
-function FullScreenLoader({ label = "Warming up..." }) {
+/** Grey shapes in the layout of a page, shown while it loads. */
+function FullScreenLoader({ label = "Loading" }) {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-gutter-md bg-light-background dark:bg-dark-background text-light-on-surface-secondary dark:text-dark-on-surface-secondary font-body text-body-md">
-      <Mascot mood="idle" size={72} />
-      <span>{label}</span>
+    <div role="status" aria-label={label} className="min-h-screen bg-page">
+      <div className="h-16 px-5 sm:px-8 flex items-center justify-between border-b border-line">
+        <Skeleton className="h-6 w-32" />
+        <Skeleton className="h-9 w-9 !rounded-full" />
+      </div>
+      <div className="max-w-6xl mx-auto px-5 sm:px-8 py-10 flex flex-col gap-4">
+        <Skeleton className="h-4 w-28" />
+        <Skeleton className="h-11 w-full max-w-[520px]" />
+        <Skeleton className="h-4 w-full max-w-[380px]" />
+        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Skeleton className="h-56 md:col-span-2 !rounded-[24px]" />
+          <Skeleton className="h-56 !rounded-[24px]" />
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Skeleton className="h-36 !rounded-[24px]" />
+          <Skeleton className="h-36 !rounded-[24px]" />
+          <Skeleton className="h-36 !rounded-[24px]" />
+        </div>
+      </div>
     </div>
   );
 }
@@ -155,11 +173,13 @@ function ResultRoute({ lastSession, onSession }) {
   }, [id, cached]);
 
   if (!session && !failed) {
-    return <FullScreenLoader label="Opening your feedback..." />;
+    return <FullScreenLoader label="Opening your feedback" />;
   }
 
   return (
     <Result
+      // A different answer starts fresh, so its language and card choices don't carry over.
+      key={session?._id}
       session={session}
       onNavigate={go}
       onPracticeAgain={() => navigate(`/practice?level=${session?.difficulty || "easy"}`)}
@@ -272,6 +292,14 @@ function App() {
           element={
             <RequireAuth>
               <ProfileRoute />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/my-data"
+          element={
+            <RequireAuth>
+              <MyData />
             </RequireAuth>
           }
         />

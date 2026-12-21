@@ -1,7 +1,8 @@
 import mongoose from "mongoose";
 import { getRandomPromptByDifficulty } from "../data/practicePrompts.js";
 import { transcribeAudio } from "./speechToText/speechToText.service.js";
-import { evaluateTranscript } from "./aiEvaluation/aiEvaluation.service.js";
+import { evaluateTranscript, translateFeedback } from "./aiEvaluation/aiEvaluation.service.js";
+import { FEEDBACK_LANGUAGES } from "../constants/profileOptions.js";
 import PracticeSession from "../models/PracticeSession.js";
 import User from "../models/User.js";
 import ModelUsageLog from "../models/ModelUsageLog.js";
@@ -10,8 +11,8 @@ import { computeSpeechMetrics } from "../utils/speechMetrics.js";
 import { computeNextStreak } from "../utils/streak.js";
 import { sanitizeUser } from "../constants/legal.js";
 
-export const getPracticePrompt = (difficulty = "easy") => {
-  return getRandomPromptByDifficulty(difficulty);
+export const getPracticePrompt = (difficulty = "easy", track = "general") => {
+  return getRandomPromptByDifficulty(difficulty, track);
 };
 
 const recordUsageLogs = async (entries) => {
@@ -66,10 +67,12 @@ export const processPracticeSubmission = async ({
       words: sttResult?.words,
     });
 
-    const evaluation = await evaluateTranscript(transcript, promptObj.prompt, {
+    const language = FEEDBACK_LANGUAGES[user.feedbackLanguage] ? user.feedbackLanguage : null;
+    const { translation, ...evaluation } = await evaluateTranscript(transcript, promptObj.prompt, {
       difficulty: promptObj.difficulty,
       roleplayContext: promptObj.roleplayContext,
       speechMetrics,
+      languageName: language ? FEEDBACK_LANGUAGES[language] : null,
       onUsage: collectUsage,
     });
 
@@ -79,6 +82,7 @@ export const processPracticeSubmission = async ({
       prompt: promptObj.prompt,
       transcript,
       evaluation,
+      translations: language && translation ? [{ language, ...translation }] : [],
       speechMetrics,
       durationSeconds: Number.isFinite(Number(durationSeconds))
         ? Number(durationSeconds)
@@ -159,6 +163,41 @@ export const getPracticeSessionById = async (sessionId, userId) => {
   }
 
   return session;
+};
+
+/** Adds the feedback of one of the user's answers in another language. Each language is made once and kept. */
+export const translateSessionFeedback = async (sessionId, userId, language) => {
+  if (!mongoose.Types.ObjectId.isValid(sessionId)) {
+    throw new ApiError(400, "Invalid practice session ID.");
+  }
+  if (typeof language !== "string" || !Object.hasOwn(FEEDBACK_LANGUAGES, language)) {
+    throw new ApiError(400, "Choose one of the languages.", "language");
+  }
+
+  const session = await PracticeSession.findOne({ _id: sessionId, userId })
+    .select("evaluation.summary evaluation.strengths evaluation.weaknesses evaluation.suggestions translations")
+    .lean();
+  if (!session) throw new ApiError(404, "Practice session not found.");
+
+  const existing = session.translations?.find((t) => t.language === language);
+  if (existing) return existing;
+
+  const usageEntries = [];
+  try {
+    const { summary, strengths, weaknesses, suggestions } = session.evaluation;
+    const translated = await translateFeedback({ summary, strengths, weaknesses, suggestions }, FEEDBACK_LANGUAGES[language], {
+      onUsage: (entry) => usageEntries.push({ userId, sessionId: session._id, audioSeconds: 0, ...entry }),
+    });
+    const entry = { language, ...translated };
+    // Two taps at once still save only one copy per language.
+    await PracticeSession.updateOne(
+      { _id: session._id, userId, "translations.language": { $ne: language } },
+      { $push: { translations: entry } }
+    );
+    return entry;
+  } finally {
+    await recordUsageLogs(usageEntries);
+  }
 };
 
 const ALLOWED_FEEDBACK_REASONS = [

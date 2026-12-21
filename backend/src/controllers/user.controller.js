@@ -24,6 +24,7 @@ import { encryptField, hashPassword, verifyPassword } from "../utils/crypto.js";
 import { readBirthDate } from "../utils/birthDate.js";
 import { privateProfile } from "../utils/privateProfile.js";
 import { generateUsername } from "../utils/username.js";
+import { FEEDBACK_LANGUAGES } from "../constants/profileOptions.js";
 import generateToken from "../utils/generateToken.js";
 
 const USERNAME_TAKEN = "This username is already used. Try another one.";
@@ -122,6 +123,12 @@ export const updateMyProfile = asyncHandler(async (req, res) => {
   }
   for (const field of REQUIRED_ANSWERS) {
     if (body[field] !== undefined) user[field] = readAnswer(field, body[field]);
+  }
+  if (body.feedbackLanguage !== undefined) {
+    if (body.feedbackLanguage !== "en" && !Object.hasOwn(FEEDBACK_LANGUAGES, body.feedbackLanguage)) {
+      throw new ApiError(400, "Choose one of the languages.", "feedbackLanguage");
+    }
+    user.feedbackLanguage = body.feedbackLanguage;
   }
   if (body.avatarSeed !== undefined) {
     if (typeof body.avatarSeed !== "string" || !/^[0-9a-f]{16}$/.test(body.avatarSeed)) {

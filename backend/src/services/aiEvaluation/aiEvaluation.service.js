@@ -1,4 +1,4 @@
-import evaluateWithGemini from "./providers/gemini.provider.js";
+import evaluateWithGemini, { translateWithGemini } from "./providers/gemini.provider.js";
 
 // aiEvaluationService is the single entry point the rest of the application
 // talks to. The active provider is chosen here so swapping AI providers
@@ -7,6 +7,16 @@ import evaluateWithGemini from "./providers/gemini.provider.js";
 
 const PROVIDERS = {
   gemini: evaluateWithGemini,
+};
+
+const TRANSLATORS = {
+  gemini: translateWithGemini,
+};
+
+export const translateFeedback = (feedback, languageName, options = {}) => {
+  const translate = TRANSLATORS[process.env.AI_EVAL_PROVIDER || "gemini"];
+  if (!translate) throw new Error("The configured AI provider can't translate feedback.");
+  return translate(feedback, languageName, options);
 };
 
 export const evaluateTranscript = async (transcript, prompt, options = {}) => {

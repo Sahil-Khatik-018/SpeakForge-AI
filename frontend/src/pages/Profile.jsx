@@ -3,10 +3,10 @@ import { useAuth } from "../context/useAuth";
 import { changeMyPassword, getMyProfile, updateMyProfile } from "../services/user.service";
 import AppShell from "../components/AppShell.jsx";
 import AvatarPicker from "../components/AvatarPicker";
-import { Choices, Scale, StateSelect, TextField } from "../components/app/form";
+import { Choices, PasswordField, Scale, StateSelect, TextField } from "../components/app/form";
 import { Card, Item, Note, PageHead, Skeleton } from "../components/app/ui";
 import { btn } from "../components/app/styles";
-import { GOALS, OCCUPATIONS, SELF_RATINGS } from "../utils/profileOptions";
+import { FEEDBACK_LANGUAGES, GOALS, OCCUPATIONS, SELF_RATINGS } from "../utils/profileOptions";
 import { formatDate } from "../utils/formatDate";
 import { readFormError } from "../utils/formError";
 
@@ -64,8 +64,8 @@ function PasswordSection() {
         {errorFor("form") && <Note>{errorFor("form")}</Note>}
         {saved && <Note tone="success">Password changed.</Note>}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <TextField label="Current password" type="password" autoComplete="current-password" maxLength={128} required value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} error={errorFor("currentPassword")} />
-          <TextField label="New password" type="password" autoComplete="new-password" maxLength={128} required hint="At least 10 characters." value={newPassword} onChange={(e) => setNewPassword(e.target.value)} error={errorFor("newPassword")} />
+          <PasswordField label="Current password" autoComplete="current-password" maxLength={128} required value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} error={errorFor("currentPassword")} />
+          <PasswordField label="New password" autoComplete="new-password" maxLength={128} required hint="At least 10 characters." value={newPassword} onChange={(e) => setNewPassword(e.target.value)} error={errorFor("newPassword")} />
         </div>
         <button type="submit" disabled={busy} className={`${btn.ghost} self-start`}>
           {busy ? "Changing…" : "Change password"}
@@ -165,6 +165,15 @@ export default function Profile({ onNavigate }) {
                     <Scale label={label} low={low} high={high} value={form[field]} onChange={(v) => set(field, v)} />
                   </Question>
                 ))}
+              </Section>
+
+              <Section title="Feedback language" sub="Your feedback is always in English. Pick a language to also get it in, for every new answer.">
+                <Choices
+                  label="Feedback language"
+                  options={FEEDBACK_LANGUAGES.map(({ value, label }) => ({ value, label }))}
+                  value={form.feedbackLanguage || "en"}
+                  onChange={(v) => set("feedbackLanguage", v)}
+                />
               </Section>
 
               {error && <Note>{error.message}</Note>}

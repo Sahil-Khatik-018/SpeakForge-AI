@@ -4,7 +4,7 @@ import { useAuth } from "../context/useAuth";
 import { requestSignup, verifySignup } from "../services/auth.service";
 import AuthLayout from "../components/AuthLayout";
 import QuestionFlow from "../components/QuestionFlow";
-import { TextField } from "../components/app/form";
+import { PasswordField, TextField } from "../components/app/form";
 import { readFormError } from "../utils/formError";
 import usePageMeta from "../utils/usePageMeta";
 
@@ -18,6 +18,7 @@ export default function Signup() {
   const [requestId, setRequestId] = useState("");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [showingPassword, setShowingPassword] = useState(false);
   const current = STEPS[step];
 
   const goTo = (next) => {
@@ -76,9 +77,9 @@ export default function Signup() {
     password: {
       title: <>Choose a <em className="text-ember">password.</em></>,
       body: (
-        <TextField
+        <PasswordField
           label="Password"
-          type="password"
+          onVisibleChange={setShowingPassword}
           autoComplete="new-password"
           maxLength={128}
           hint="At least 10 characters. A short sentence works well."
@@ -96,7 +97,7 @@ export default function Signup() {
 
   return (
     <AuthLayout
-      mood={busy ? "thinking" : "wave"}
+      mood={busy ? "thinking" : showingPassword && current === "password" ? "sleepy" : "wave"}
       panelTitle={<>First, the <em className="text-ember">introductions.</em></>}
       panelNote="Four quick steps and your account is ready."
     >

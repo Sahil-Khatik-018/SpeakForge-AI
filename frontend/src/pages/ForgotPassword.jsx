@@ -4,7 +4,7 @@ import { useAuth } from "../context/useAuth";
 import { requestPasswordReset, resetPassword } from "../services/auth.service";
 import AuthLayout from "../components/AuthLayout";
 import QuestionFlow from "../components/QuestionFlow";
-import { TextField } from "../components/app/form";
+import { PasswordField, TextField } from "../components/app/form";
 import { readFormError } from "../utils/formError";
 import usePageMeta from "../utils/usePageMeta";
 
@@ -17,6 +17,7 @@ export default function ForgotPassword() {
   const [requestId, setRequestId] = useState("");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [showingPassword, setShowingPassword] = useState(false);
   const errorFor = (field) => (error?.field === field ? error.message : "");
 
   const handleContinue = async () => {
@@ -33,7 +34,7 @@ export default function ForgotPassword() {
   };
 
   return (
-    <AuthLayout mood={busy ? "thinking" : "idle"} panelTitle={<>It happens to <em className="text-ember">everyone.</em></>}>
+    <AuthLayout mood={busy ? "thinking" : showingPassword && requestId ? "sleepy" : "idle"} panelTitle={<>It happens to <em className="text-ember">everyone.</em></>}>
       <QuestionFlow
         step={requestId ? 1 : 0}
         total={2}
@@ -52,7 +53,7 @@ export default function ForgotPassword() {
         {requestId ? (
           <>
             <TextField label="Code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} error={errorFor("code")} autoFocus />
-            <TextField label="New password" type="password" autoComplete="new-password" maxLength={128} hint="At least 10 characters. You'll be signed out on other devices." value={password} onChange={(e) => setPassword(e.target.value)} error={errorFor("password")} />
+            <PasswordField label="New password" onVisibleChange={setShowingPassword} autoComplete="new-password" maxLength={128} hint="At least 10 characters. You'll be signed out on other devices." value={password} onChange={(e) => setPassword(e.target.value)} error={errorFor("password")} />
           </>
         ) : (
           <TextField label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errorFor("email")} autoFocus />

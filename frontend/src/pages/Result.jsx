@@ -1,14 +1,19 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Check, CheckCircle2, Lightbulb, RotateCcw, Sparkles, Target, ThumbsDown, ThumbsUp } from "lucide-react";
+import { ArrowLeft, Check, CheckCircle2, Download, Lightbulb, RotateCcw, Share2, Sparkles, Target, ThumbsDown, ThumbsUp } from "lucide-react";
 import { useAuth } from "../context/useAuth";
-import { ratePracticeFeedback } from "../services/practice.service";
+import { ratePracticeFeedback, translatePracticeFeedback } from "../services/practice.service";
+import { FEEDBACK_LANGUAGES } from "../utils/profileOptions";
+import { readFormError } from "../utils/formError";
 import AppShell from "../components/AppShell.jsx";
 import Mascot from "../components/brand/Mascot";
 import { MASCOT_NAME } from "../components/brand/mascotName";
 import { Bar, Bubble, Card, CountUp, Eyebrow, Item, ScoreRing } from "../components/app/ui";
 import { btn, scoreTone } from "../components/app/styles";
 import { rememberPhrases } from "../utils/userStore";
+import { makeScoreCard } from "../utils/shareCard";
+
+const SITE = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/^https?:\/\//, "").replace(/\/+$/, "");
 
 const mascotSays = (score) => {
   if (score >= 85) return "That was really good. Say it like that in the room.";
@@ -74,7 +79,7 @@ const renderHighlightedTranscript = (transcript, fillerWords) => {
 };
 
 
-function ListCard({ title, items, icon: Icon, iconClass, delay = 0 }) {
+function ListCard({ title, items, icon: Icon, iconClass, delay = 0, lang }) {
   return (
     <Card className="h-full p-6 flex flex-col gap-4">
       <div className="flex items-center gap-3">
@@ -86,7 +91,7 @@ function ListCard({ title, items, icon: Icon, iconClass, delay = 0 }) {
       {items.length === 0 ? (
         <p className="font-body text-[14px] text-muted">Nothing to add here.</p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul lang={lang} className="flex flex-col gap-3">
           {items.map((item, idx) => (
             <motion.li
               key={idx}
@@ -105,10 +110,95 @@ function ListCard({ title, items, icon: Icon, iconClass, delay = 0 }) {
   );
 }
 
+/** Preview of the score card, with Share (phones) and Download. */
+function ShareCardDialog({ file, score, onClose }) {
+  const [url] = useState(() => URL.createObjectURL(file));
+  const closeRef = useRef(null);
+  const dialogRef = useRef(null);
+  const canShare = Boolean(navigator.canShare?.({ files: [file] }));
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+      if (e.key !== "Tab" || !dialogRef.current) return;
+      // Keep Tab inside the preview while it is open.
+      const items = dialogRef.current.querySelectorAll("button, a[href]");
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      } else if (!dialogRef.current.contains(document.activeElement)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      URL.revokeObjectURL(url);
+    };
+  }, [url, onClose]);
+
+  const share = async () => {
+    try {
+      await navigator.share({ files: [file], text: `I scored ${score}/100 in today's speaking practice on SpeakForge.` });
+    } catch {
+      // Closed the share sheet: nothing to do.
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/70 p-4" onClick={onClose}>
+      <motion.div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Your score card"
+        initial={{ opacity: 0, y: 16, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-[400px] rounded-[28px] bg-card border border-line p-4 flex flex-col gap-4"
+      >
+        <img src={url} alt={`Score card: ${score} out of 100`} className="w-full rounded-[18px] border border-line" />
+        <p className="px-1 font-body text-[13px] text-muted">Only your score and the question are on it. No name, no email, nothing you said.</p>
+        <div className="flex flex-wrap gap-2">
+          {canShare && (
+            <button type="button" onClick={share} className={btn.ember}>
+              <Share2 size={15} />
+              Share
+            </button>
+          )}
+          <a href={url} download={file.name} className={canShare ? btn.ghost : btn.ember}>
+            <Download size={15} />
+            Download
+          </a>
+          <button ref={closeRef} type="button" onClick={onClose} className={`${btn.quiet} ml-auto`}>
+            Close
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
 export default function Result({ session, onNavigate, onPracticeAgain, onBackToDashboard, onSessionUpdated }) {
   const { user, logout } = useAuth();
   const [ratingBusy, setRatingBusy] = useState(false);
   const [ratingError, setRatingError] = useState("");
+  const [chosenLanguage, setChosenLanguage] = useState(null);
+  const [translating, setTranslating] = useState("");
+  const [translateError, setTranslateError] = useState("");
+  const [sharing, setSharing] = useState(false);
+  const [shareError, setShareError] = useState("");
+  const mascotRef = useRef(null);
+  const [card, setCard] = useState(null);
+  // Stable, so the preview keeps its picture while this page re-renders.
+  const closeCard = useCallback(() => setCard(null), []);
 
   useEffect(() => {
     if (session?.evaluation) rememberPhrases(user, session);
@@ -143,6 +233,56 @@ export default function Result({ session, onNavigate, onPracticeAgain, onBackToD
 
   const fillerCounts = countFillerWords(transcript, evaluation.fillerWords);
   const fillerWordTotal = evaluation.fillerWordCount ?? fillerCounts.length;
+
+  const translations = session.translations || [];
+  // Opens in the language picked on the Profile page when this answer has it, otherwise in English.
+  const language = chosenLanguage || (translations.some((t) => t.language === user?.feedbackLanguage) ? user.feedbackLanguage : "en");
+  const feedback = translations.find((t) => t.language === language) || evaluation;
+  const inOtherLanguage = feedback !== evaluation;
+  const langAttr = inOtherLanguage ? language : undefined;
+
+  const handleLanguage = async (value) => {
+    setTranslateError("");
+    if (value === "en" || translations.some((t) => t.language === value)) {
+      setChosenLanguage(value);
+      return;
+    }
+    setTranslating(value);
+    try {
+      const translation = await translatePracticeFeedback(session._id, value);
+      onSessionUpdated?.({ ...session, translations: [...translations, translation] });
+      setChosenLanguage(value);
+    } catch (err) {
+      setTranslateError(readFormError(err, "We couldn't translate this right now.").message);
+    } finally {
+      setTranslating("");
+    }
+  };
+
+  // Makes the picture and shows it first, so people see exactly what they are about to post.
+  const handleShare = async () => {
+    setSharing(true);
+    setShareError("");
+    try {
+      const blob = await makeScoreCard({
+        score: overallScore,
+        prompt,
+        metrics: [
+          { label: "Clarity", value: evaluation.clarity ?? 0 },
+          { label: "Fluency", value: evaluation.fluency ?? 0 },
+          { label: "Confidence", value: evaluation.confidence ?? 0 },
+        ],
+        fillerCount: fillerWordTotal,
+        mascot: mascotRef.current?.querySelector("svg"),
+        site: SITE,
+      });
+      setCard(new File([blob], "speakforge-score.png", { type: "image/png" }));
+    } catch {
+      setShareError("Couldn't make the picture. Try again.");
+    } finally {
+      setSharing(false);
+    }
+  };
 
   const handleRate = async (useful) => {
     if (ratingBusy || !session._id) return;
@@ -199,13 +339,53 @@ export default function Result({ session, onNavigate, onPracticeAgain, onBackToD
               <span className={`inline-flex items-center h-8 px-3 rounded-full font-label text-[13px] font-medium ${tone.chip}`}>{tone.label}</span>
               <Eyebrow>Your feedback</Eyebrow>
             </div>
-            <p className="font-serif text-[26px] sm:text-[30px] leading-[1.15] text-fg text-pretty">{evaluation.summary}</p>
+            <p
+              lang={langAttr}
+              // The heading font has no Indian scripts, so other languages use the body font.
+              className={`text-fg text-pretty ${inOtherLanguage ? "font-body text-[21px] sm:text-[24px] leading-[1.55]" : "font-serif text-[26px] sm:text-[30px] leading-[1.15]"}`}
+            >
+              {feedback.summary}
+            </p>
             <div className="flex items-end gap-3">
-              <Mascot mood={overallScore >= 70 ? "happy" : "cheer"} size={64} title={MASCOT_NAME} />
+              <span ref={mascotRef}>
+                <Mascot mood={overallScore >= 70 ? "happy" : "cheer"} size={64} title={MASCOT_NAME} />
+              </span>
               <Bubble className="mb-6 max-w-[320px]">{mascotSays(overallScore)}</Bubble>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={handleShare} disabled={sharing} className={btn.primary}>
+                <Share2 size={15} />
+                {sharing ? "Making your card…" : "Share my score card"}
+              </button>
+              {shareError && <span role="alert" className="font-body text-[13px] text-error">{shareError}</span>}
             </div>
           </div>
         </Card>
+      </Item>
+
+      {/* Feedback language */}
+      <Item>
+        <div role="radiogroup" aria-label="Read the feedback in" className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 font-label text-[13px] text-muted">Read the feedback in</span>
+          {FEEDBACK_LANGUAGES.map(({ value, native, label }) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              lang={value}
+              aria-checked={language === value}
+              aria-label={label}
+              disabled={Boolean(translating)}
+              onClick={() => handleLanguage(value)}
+              className={`h-9 px-3.5 rounded-full font-body text-[14px] transition-colors disabled:opacity-60 ${
+                language === value ? "bg-invert text-on-invert" : "border border-line bg-card text-fg hover:border-fg/40"
+              }`}
+            >
+              {translating === value ? "Translating…" : native}
+            </button>
+          ))}
+          {translateError && <span role="alert" className="ml-1 font-body text-[13px] text-error">{translateError}</span>}
+        </div>
       </Item>
 
       {/* Breakdown + fillers */}
@@ -252,9 +432,9 @@ export default function Result({ session, onNavigate, onPracticeAgain, onBackToD
 
       {/* Coaching */}
       <Item className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
-        <ListCard title="What worked" items={evaluation.strengths || []} icon={Check} iconClass="bg-sage-soft text-sage dark:bg-sage/20 dark:text-[#7fc4a8]" delay={0.3} />
-        <ListCard title="Work on" items={evaluation.weaknesses || []} icon={Target} iconClass="bg-ember-soft text-ember-deep dark:bg-ember/15 dark:text-[#f0835e]" delay={0.4} />
-        <ListCard title="Say it better" items={evaluation.suggestions || []} icon={Lightbulb} iconClass="bg-sun/30 text-[#8a5a00] dark:bg-sun/15 dark:text-sun" delay={0.5} />
+        <ListCard title="What worked" lang={langAttr} items={feedback.strengths || []} icon={Check} iconClass="bg-sage-soft text-sage dark:bg-sage/20 dark:text-[#7fc4a8]" delay={0.3} />
+        <ListCard title="Work on" lang={langAttr} items={feedback.weaknesses || []} icon={Target} iconClass="bg-ember-soft text-ember-deep dark:bg-ember/15 dark:text-[#f0835e]" delay={0.4} />
+        <ListCard title="Say it better" lang={langAttr} items={feedback.suggestions || []} icon={Lightbulb} iconClass="bg-sun/30 text-[#8a5a00] dark:bg-sun/15 dark:text-sun" delay={0.5} />
       </Item>
 
       {/* Transcript */}
@@ -307,6 +487,7 @@ export default function Result({ session, onNavigate, onPracticeAgain, onBackToD
           Try this level again
         </button>
       </Item>
+      {card && <ShareCardDialog file={card} score={overallScore} onClose={closeCard} />}
     </AppShell>
   );
 }

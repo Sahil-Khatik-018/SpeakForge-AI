@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Download, Lock, Mic, ShieldCheck, Trash2 } from "lucide-react";
 import { useAuth } from "../context/useAuth";
 import { getDashboardStats } from "../services/dashboard.service";
 import { getPracticeHistory, getPracticeSession } from "../services/practice.service";
-import { deleteMyAccount, exportMyData } from "../services/user.service";
+import { deleteMyAccount } from "../services/user.service";
 import AppShell from "../components/AppShell.jsx";
 import Mascot from "../components/brand/Mascot";
 import { MASCOT_NAME } from "../components/brand/mascotName";
@@ -85,7 +86,6 @@ export default function Dashboard({ onNavigate, onStartPractice, onViewSession }
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [openingId, setOpeningId] = useState(null);
-  const [exporting, setExporting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
@@ -156,18 +156,6 @@ export default function Dashboard({ onNavigate, onStartPractice, onViewSession }
       setError(err?.response?.data?.message || "Could not open session details.");
     } finally {
       setOpeningId(null);
-    }
-  };
-
-  const handleExport = async () => {
-    setError("");
-    setExporting(true);
-    try {
-      await exportMyData();
-    } catch (err) {
-      setError(err?.response?.data?.message || "Could not export your data.");
-    } finally {
-      setExporting(false);
     }
   };
 
@@ -478,10 +466,10 @@ export default function Dashboard({ onNavigate, onStartPractice, onViewSession }
               Your voice recording is never saved. Transcripts and scores are yours to download or delete.
             </p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={handleExport} disabled={exporting} className={btn.ghost}>
+              <Link to="/my-data" className={btn.ghost}>
                 <Download size={15} />
-                {exporting ? "Preparing…" : "Download my data"}
-              </button>
+                Download my data
+              </Link>
               {!confirmDelete && (
                 <button type="button" onClick={() => setConfirmDelete(true)} className={`${btn.quiet} !text-error hover:!bg-error/10`}>
                   <Trash2 size={15} />
